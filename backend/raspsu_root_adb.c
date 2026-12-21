@@ -203722,8 +203722,8 @@ ushort * FUN_0038a4c0(undefined8 *param_1,ushort *param_2,long param_3)
   uint uVar13;
   ulong uVar14;
   ushort *puVar15;
-  undefined1 auVar16 [16];
-  undefined1 auVar17 [12];
+  undefined1 auVar16 [12];
+  undefined1 auVar17 [16];
   ulong local_108;
   ulong local_100;
   void *local_f8;
@@ -203761,9 +203761,9 @@ ushort * FUN_0038a4c0(undefined8 *param_1,ushort *param_2,long param_3)
       if ((uVar8 & 1) != 0) goto LAB_0038a868;
       puVar15 = (ushort *)((long)local_f0 + 1);
       bVar2 = (byte)*local_f0;
-      auVar17[8] = bVar2;
-      auVar17._0_8_ = puVar15;
-      auVar17._9_3_ = 0;
+      auVar16[8] = bVar2;
+      auVar16._0_8_ = puVar15;
+      auVar16._9_3_ = 0;
       if (bVar2 == 0x1a) break;
       if (bVar2 == 0x10) {
         cVar3 = (char)*puVar15;
@@ -203866,15 +203866,15 @@ ushort * FUN_0038a4c0(undefined8 *param_1,ushort *param_2,long param_3)
         if ((char)bVar2 < '\0') {
           if ((char)*(byte *)puVar15 < '\0') {
             local_f0 = puVar15;
-            auVar17 = FUN_00312c1c();
+            auVar16 = FUN_00312c1c();
           }
           else {
-            auVar17._8_4_ = (uint)bVar2 + (uint)*(byte *)puVar15 * 0x80 + -0x80;
-            auVar17._0_8_ = local_f0 + 1;
+            auVar16._8_4_ = (uint)bVar2 + (uint)*(byte *)puVar15 * 0x80 + -0x80;
+            auVar16._0_8_ = local_f0 + 1;
           }
         }
-        uVar13 = auVar17._8_4_;
-        local_f0 = auVar17._0_8_;
+        uVar13 = auVar16._8_4_;
+        local_f0 = auVar16._0_8_;
         if ((uVar13 == 0) || ((uVar13 & 7) == 4)) {
           *(uint *)(param_3 + 0x50) = uVar13 - 1;
           puVar15 = local_f0;
@@ -203907,17 +203907,17 @@ LAB_0038a624:
     bVar2 = *(byte *)puVar15;
     if ((char)bVar2 < '\0') {
       local_f0 = puVar15;
-      auVar16 = FUN_00312c64(puVar15,bVar2);
-      local_f0 = auVar16._0_8_;
+      auVar17 = FUN_00312c64(puVar15,bVar2);
+      local_f0 = auVar17._0_8_;
       if (local_f0 == (ushort *)0x0) break;
     }
     else {
-      auVar16[8] = bVar2;
-      auVar16._0_8_ = local_f0 + 1;
-      auVar16._9_7_ = 0;
+      auVar17[8] = bVar2;
+      auVar17._0_8_ = local_f0 + 1;
+      auVar17._9_7_ = 0;
     }
-    local_f0 = auVar16._0_8_;
-    local_f0 = (ushort *)FUN_00307874(param_3,local_f0,auVar16._8_8_,&local_108);
+    local_f0 = auVar17._0_8_;
+    local_f0 = (ushort *)FUN_00307874(param_3,local_f0,auVar17._8_8_,&local_108);
     uVar14 = 0;
     bVar6 = true;
   } while (local_f0 != (ushort *)0x0);
@@ -581735,14 +581735,14 @@ byte BYTE_001fe5ec;
 pointer PTR_FUN_005a8490;
 undefined DAT_00179128;
 undefined DAT_001fe7ec;
-byte switchdataD_001fe5da;
 undefined DAT_001fe826;
+byte switchdataD_001fe5de;
 undefined DAT_001fe890;
 undefined DAT_001fe920;
 undefined DAT_001fe9f4;
 undefined DAT_001fea84;
 undefined DAT_001feb58;
-byte switchdataD_001fe5de;
+byte switchdataD_001fe5da;
 undefined DAT_001fe820;
 byte BYTE_001fec20;
 byte BYTE_001fec24;
@@ -581756,8 +581756,8 @@ undefined DAT_001fee8c;
 undefined DAT_001fef1c;
 undefined DAT_001feff0;
 undefined DAT_001ff080;
-byte switchdataD_001febcc;
 undefined DAT_001ff154;
+byte switchdataD_001febcc;
 undefined1 DAT_005eae80;
 undefined8 DAT_005eae78;
 undefined FUN_00571fe4;
@@ -618686,7 +618686,7 @@ switchD_0054611c_caseD_5e:
 switchD_0054611c_caseD_46:
     pbVar11 = (byte *)((ulong)pbVar11 & 0x3c0);
     pbVar18 = (byte *)0x140c;
-switchD_00546204_caseD_4a:
+switchD_0054611c_caseD_9a:
     param_1 = (ushort *)((long)unaff_x20 + (long)pbVar23);
     param_2 = (ushort *)((ulong)pbVar11 | (ulong)puVar15 >> 2);
     param_3 = (ushort *)(unaff_x23 + 3);
@@ -618702,7 +618702,7 @@ switchD_0054611c_caseD_92:
     goto switchD_0054611c_caseD_62;
   case 0x6a:
   case 0x82:
-    goto switchD_00546204_caseD_96;
+    goto switchD_0054611c_caseD_6a;
   case 0x6e:
     goto switchD_0054611c_caseD_6e;
   case 0x72:
@@ -618714,7 +618714,7 @@ switchD_0054611c_caseD_92:
   case 0x92:
     goto switchD_0054611c_caseD_92;
   case 0x9a:
-    goto switchD_00546204_caseD_4a;
+    goto switchD_0054611c_caseD_9a;
   case 0x9e:
     goto switchD_0054611c_caseD_9e;
   case 0xa2:
@@ -618764,7 +618764,7 @@ LAB_005463fc:
     pbVar18 = unaff_x19 + (long)unaff_x24;
     pbVar23 = (byte *)((long)unaff_x21 + (long)unaff_x25);
     unaff_x28 = unaff_x26;
-switchD_00546204_caseD_96:
+switchD_0054611c_caseD_6a:
     unaff_x24 = (byte *)((long)unaff_x20 + (long)puVar15);
     pbVar24 = unaff_x26 + 1;
     in_w15 = (uint)*unaff_x26;
@@ -619063,7 +619063,7 @@ LAB_00546924:
       puVar15 = (ushort *)(ulong)unaff_x23[1];
       pbVar23 = (byte *)0xf9768000;
       pbVar11 = (byte *)(ulong)unaff_x23[2];
-switchD_00546204_caseD_c7:
+switchD_0054611c_caseD_ce:
       unaff_x25 = (ushort *)0xffffffffffffffec;
       unaff_x21 = (ushort *)((ulong)pbVar23 & 0x3c000 | (long)puVar15 << 6 | (ulong)pbVar11 >> 2);
       bVar6 = 0x1ffff < (uint)unaff_x21;
@@ -619116,7 +619116,7 @@ LAB_00546b00:
   case 0xe6:
     goto switchD_0054611c_caseD_c6;
   case 0xce:
-    goto switchD_00546204_caseD_c7;
+    goto switchD_0054611c_caseD_ce;
   case 0xe2:
 switchD_00546204_caseD_9e:
     param_2 = (ushort *)(ulong)unaff_x23[(ulong)unaff_x26 & 0xffffffff];
@@ -619241,7 +619241,7 @@ switchD_00546204_caseD_ca:
       puVar14 = (ushort *)(((ulong)bVar3 & 0xf) << 6);
 switchD_00546204_caseD_5e:
       pbVar21 = (byte *)0x140c;
-switchD_00546204_caseD_4a:
+switchD_0054611c_caseD_9a:
       unaff_x21 = (ushort *)((long)param_1 + (long)pbVar19);
 switchD_00546204_caseD_c2:
       unaff_x25 = (ulong)puVar14 | uVar16 >> 2;
@@ -619381,7 +619381,7 @@ switchD_00546204_caseD_5:
   case 0x7a:
   case 0x92:
   case 0xaa:
-    goto switchD_00546204_caseD_4a;
+    goto switchD_0054611c_caseD_9a;
   case 0x4e:
     goto switchD_00546204_caseD_4e;
   case 0x4f:
@@ -619413,7 +619413,7 @@ switchD_00546204_caseD_5:
   case 0x8e:
     goto switchD_00546204_caseD_8e;
   case 0x96:
-    goto switchD_00546204_caseD_96;
+    goto switchD_0054611c_caseD_6a;
   case 0x97:
   case 0xaf:
     goto switchD_00546204_caseD_97;
@@ -619425,7 +619425,7 @@ switchD_00546204_caseD_5:
   case 0xb7:
   case 0xcf:
   case 0xe7:
-    goto switchD_00546204_caseD_9f;
+    goto switchD_0054611c_caseD_b6;
   case 0xa6:
     goto switchD_00546204_caseD_a6;
   case 0xae:
@@ -619442,7 +619442,7 @@ switchD_00546204_caseD_5:
     goto switchD_00546204_caseD_c6;
   case 199:
   case 0xdf:
-    goto switchD_00546204_caseD_c7;
+    goto switchD_0054611c_caseD_ce;
   case 0xca:
     goto switchD_00546204_caseD_ca;
   case 0xce:
@@ -619463,16 +619463,16 @@ switchD_00546204_caseD_5:
   case 0xfe:
     goto switchD_00546204_caseD_fe;
   case 0xff:
-    goto switchD_00546204_caseD_ff;
+    goto switchD_0054611c_caseD_ca;
   }
   bVar7 = (byte *)0x4 < param_5;
 switchD_00546204_caseD_16:
   if (bVar7) {
 switchD_00546204_caseD_1e:
     uVar16 = (ulong)(bVar3 >> 4 & 3);
-switchD_00546204_caseD_9f:
+switchD_0054611c_caseD_b6:
     bVar8 = (int)uVar16 == 2;
-switchD_00546204_caseD_ff:
+switchD_0054611c_caseD_ca:
     if (bVar8) {
       unaff_x26 = (byte *)((((ulong)param_4[2] & 0x3f) << 8 | (ulong)param_4[3]) + 4);
       if (unaff_x26 <= param_5) {
@@ -619493,7 +619493,7 @@ switchD_00546204_caseD_4f:
         pbVar19 = (byte *)((ulong)bVar3 << 0xe);
 switchD_00546204_caseD_97:
         puVar14 = (ushort *)(ulong)param_4[2];
-switchD_00546204_caseD_c7:
+switchD_0054611c_caseD_ce:
         unaff_x25 = 0xffffffffffffffec;
         pbVar19 = (byte *)((ulong)pbVar19 & 0x3c000 | uVar16 << 6);
 switchD_00546204_caseD_f7:
@@ -619547,7 +619547,7 @@ switchD_00546204_caseD_42:
         pbVar19 = (byte *)((long)unaff_x21 + unaff_x25);
         pbVar21 = param_2 + (long)param_3;
         pbVar17 = unaff_x26;
-switchD_00546204_caseD_96:
+switchD_0054611c_caseD_6a:
         local_f0 = pbVar21;
         local_100 = (ushort *)pbVar19;
         param_3 = (byte *)((long)param_1 + uVar16);

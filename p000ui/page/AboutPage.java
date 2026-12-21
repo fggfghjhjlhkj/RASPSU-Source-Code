@@ -83,7 +83,7 @@ public final class AboutPage extends BasePage {
         textViewText.setLayoutParams(new LinearLayout.LayoutParams(0, -2, 1.0f));
         linearLayoutRow.addView(textViewText);
         StatusPill statusPill = new StatusPill(this.context);
-        statusPill.set("PRIMARY TARGETS", Palette.f7OK);
+        statusPill.set("PRIMARY TARGETS", Palette.f8OK);
         linearLayoutRow.addView(statusPill);
         linearLayoutCard.addView(linearLayoutRow);
         linearLayoutCard.addView(paragraph("The fugu route carries 174 target entries: 173 runnable targets from Singularity v1.0.13 across Quest 2, Quest Pro, Quest 3, Quest 3S and Quest 3SX (merged and non-merged kernels from 4.19 through 5.10.246) plus one PATCHED reference entry for Quest 2 build 52371960023100150, whose kernel fixes DirtyFrag and GhostLock. Quest 2 builds 52371960021400150 and 52371960023100150 are routed to the experimental ROOTBEER 1.3.9 Mochi UDP race instead, gated on the 4.19.325-cip132 kernel and minimum build. The target is matched by ro.build.version.incremental against the encrypted index and kernel series is checked before launch. panther build 4183210024500610 and eureka build 53145330037100520 keep their existing engine profiles. Every build is checked separately.", 12.5f, Palette.TEXT_DIM, 8));

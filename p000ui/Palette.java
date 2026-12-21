@@ -19,7 +19,7 @@ public final class Palette {
     public static int NEUTRAL;
 
     /* JADX INFO: renamed from: OK */
-    public static int f7OK;
+    public static int f8OK;
     public static int ON_ACCENT;
     public static int STROKE;
     public static int STROKE_SOFT;
@@ -56,7 +56,7 @@ public final class Palette {
                 TEXT = -1446415;
                 TEXT_DIM = -6116171;
                 TEXT_FAINT = -9471614;
-                f7OK = -10966914;
+                f8OK = -10966914;
                 WARN = -3958194;
                 DANGER = -4171174;
                 INFO = -8609852;
@@ -82,7 +82,7 @@ public final class Palette {
                 TEXT = -988445;
                 TEXT_DIM = -5003366;
                 TEXT_FAINT = -8490136;
-                f7OK = -10573443;
+                f8OK = -10573443;
                 WARN = -3694507;
                 DANGER = -4039588;
                 INFO = -9399368;
@@ -108,7 +108,7 @@ public final class Palette {
                 TEXT = -1250068;
                 TEXT_DIM = -5855578;
                 TEXT_FAINT = -9079435;
-                f7OK = -10834306;
+                f8OK = -10834306;
                 WARN = -3696053;
                 DANGER = -4041387;
                 INFO = -9530433;
@@ -135,7 +135,7 @@ public final class Palette {
     public static int tone(Assessment.Tone tone) {
         switch (tone) {
             case OK:
-                return f7OK;
+                return f8OK;
             case WARN:
                 return WARN;
             case DANGER:

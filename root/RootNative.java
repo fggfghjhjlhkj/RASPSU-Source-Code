@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -89,15 +90,27 @@ final class RootNative {
     }
 
     Result connect(String str) {
-        return raw(new String[]{"connect", str}, 30000L);
+        return raw(new String[]{"connect", str}, 12000L);
+    }
+
+    Result disconnect(String str) {
+        return raw(new String[]{"disconnect", str}, 10000L);
+    }
+
+    Result killServer() {
+        return raw(new String[]{"kill-server"}, 10000L);
+    }
+
+    Result startServer() {
+        return raw(new String[]{"start-server"}, 20000L);
     }
 
     Result devices() {
-        return raw(new String[]{"devices"}, 25000L);
+        return raw(new String[]{"devices"}, 20000L);
     }
 
-    Result mdnsServices() {
-        return raw(new String[]{"mdns", "services"}, 25000L);
+    Result mdnsServices(long j) {
+        return raw(new String[]{"mdns", "services"}, j);
     }
 
     Result push(String str, String str2, String str3) {
@@ -213,20 +226,21 @@ final class RootNative {
         }
     }
 
-    static String parseSerial(String str) {
+    static List<String> parseSerials(String str) {
+        ArrayList arrayList = new ArrayList();
         if (str == null) {
-            return "";
+            return arrayList;
         }
         for (String str2 : str.split("\n")) {
             String strTrim = str2.trim();
             if (!strTrim.isEmpty() && !strTrim.startsWith("List of devices") && !strTrim.startsWith("*")) {
                 String[] strArrSplit = strTrim.split("\\s+");
-                if (strArrSplit.length >= 2 && Glyphs.DEVICE.equals(strArrSplit[1])) {
-                    return strArrSplit[0];
+                if (strArrSplit.length >= 2 && Glyphs.DEVICE.equals(strArrSplit[1]) && !arrayList.contains(strArrSplit[0])) {
+                    arrayList.add(strArrSplit[0]);
                 }
             }
         }
-        return "";
+        return arrayList;
     }
 
     static boolean hasUnauthorized(String str) {
@@ -282,17 +296,31 @@ final class RootNative {
         }
     }
 
-    static String parseMdnsService(String str) {
-        return parseMdnsService(str, "_adb-tls-connect._tcp");
-    }
-
-    static String parseMdnsPairingService(String str) {
-        return parseMdnsService(str, "_adb-tls-pairing._tcp");
-    }
-
-    private static String parseMdnsService(String str, String str2) {
+    static String offlineSerial(String str) {
         if (str == null) {
             return "";
+        }
+        for (String str2 : str.split("\n")) {
+            String[] strArrSplit = str2.trim().split("\\s+");
+            if (strArrSplit.length >= 2 && "offline".equals(strArrSplit[1])) {
+                return strArrSplit[0].trim();
+            }
+        }
+        return "";
+    }
+
+    static List<String> parseMdnsServices(String str) {
+        return parseMdnsServices(str, "_adb-tls-connect._tcp");
+    }
+
+    static List<String> parseMdnsPairingServices(String str) {
+        return parseMdnsServices(str, "_adb-tls-pairing._tcp");
+    }
+
+    private static List<String> parseMdnsServices(String str, String str2) {
+        ArrayList arrayList = new ArrayList();
+        if (str == null) {
+            return arrayList;
         }
         for (String str3 : str.split("\\r?\\n")) {
             String strTrim = str3.trim();
@@ -301,12 +329,16 @@ final class RootNative {
                 for (int length = strArrSplit.length - 1; length >= 0; length--) {
                     String str4 = strArrSplit[length];
                     if (validHostPort(str4)) {
-                        return str4;
+                        if (!arrayList.contains(str4)) {
+                            arrayList.add(str4);
+                            break;
+                        }
+                        break;
                     }
                 }
             }
         }
-        return "";
+        return arrayList;
     }
 
     static boolean looksLikeSocketDenied(String str) {
@@ -315,5 +347,53 @@ final class RootNative {
         }
         String lowerCase = str.toLowerCase(Locale.US);
         return lowerCase.contains("permission denied") || lowerCase.contains("eacces") || lowerCase.contains("failed to create socket") || lowerCase.contains("cannot create socket") || lowerCase.contains("unable to start pairing client");
+    }
+
+    static boolean looksLikeRefused(String str) {
+        if (str == null) {
+            return false;
+        }
+        String lowerCase = str.toLowerCase(Locale.US);
+        return lowerCase.contains("connection refused") || lowerCase.contains("actively refused") || lowerCase.contains("(10061)");
+    }
+
+    static boolean looksLikeUnreachable(String str) {
+        if (str == null) {
+            return false;
+        }
+        String lowerCase = str.toLowerCase(Locale.US);
+        return lowerCase.contains("no route to host") || lowerCase.contains("host is unreachable") || lowerCase.contains("network is unreachable") || lowerCase.contains("host unreachable");
+    }
+
+    static boolean looksLikeDaemonBroken(String str) {
+        if (str == null) {
+            return false;
+        }
+        String lowerCase = str.toLowerCase(Locale.US);
+        return lowerCase.contains("cannot connect to daemon") || lowerCase.contains("daemon still not running") || lowerCase.contains("failed to start daemon") || lowerCase.contains("could not install *smartsocket* listener") || lowerCase.contains("adb server version") || lowerCase.contains("adb server didn't ack");
+    }
+
+    static boolean looksLikeAuthRejected(String str) {
+        if (str == null) {
+            return false;
+        }
+        String lowerCase = str.toLowerCase(Locale.US);
+        return lowerCase.contains("failed to authenticate") || lowerCase.contains("authentication failed") || lowerCase.contains("unauthorized");
+    }
+
+    static boolean looksLikeTimeout(String str) {
+        if (str == null) {
+            return false;
+        }
+        String lowerCase = str.toLowerCase(Locale.US);
+        return lowerCase.contains("timed out") || lowerCase.contains("timeout") || lowerCase.contains("(10060)") || lowerCase.contains("did not properly respond");
+    }
+
+    static boolean looksLikeWrongPairingCode(String str) {
+        if (str == null) {
+            return false;
+        }
+        String lowerCase = str.toLowerCase(Locale.US);
+        return lowerCase.contains("wrong password") || lowerCase.contains("protocol fault") || lowerCase.contains("failed to authenticate");
     }
 }

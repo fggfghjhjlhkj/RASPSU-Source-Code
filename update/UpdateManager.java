@@ -49,7 +49,7 @@ public final class UpdateManager {
     private static final String TAG = "updates";
 
     /* JADX INFO: renamed from: UA */
-    private static final String f8UA = "RASPSU-Updater";
+    private static final String f9UA = "RASPSU-Updater";
     private static boolean sAutoChecked;
     private static boolean sAwaitingInstallPermission;
     private static boolean sBusy;
@@ -477,7 +477,7 @@ public final class UpdateManager {
         if (!BuildInfo.PACKAGE.equals(packageArchiveInfo.packageName)) {
             throw new IOException("downloaded package is " + packageArchiveInfo.packageName);
         }
-        if (packageArchiveInfo.getLongVersionCode() <= 18) {
+        if (packageArchiveInfo.getLongVersionCode() <= 19) {
             throw new IOException("downloaded version code is not newer");
         }
         Signature[] apkContentsSigners = packageArchiveInfo.signingInfo == null ? null : packageArchiveInfo.signingInfo.getApkContentsSigners();
@@ -498,7 +498,7 @@ public final class UpdateManager {
         httpURLConnection.setConnectTimeout(CONNECT_TIMEOUT_MS);
         httpURLConnection.setReadTimeout(READ_TIMEOUT_MS);
         httpURLConnection.setInstanceFollowRedirects(true);
-        httpURLConnection.setRequestProperty("User-Agent", f8UA);
+        httpURLConnection.setRequestProperty("User-Agent", f9UA);
         httpURLConnection.setRequestProperty("Accept", "application/vnd.github+json");
         return httpURLConnection;
     }

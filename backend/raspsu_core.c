@@ -265,18 +265,6 @@ struct ElfNote_8_132 {
     byte description[132]; // Blob value
 };
 
-#define __STDC_VERSION__ 199900
-
-#define __WORDSIZE 64
-
-#define __GLIBC_HAVE_LONG_LONG 1
-
-#define BSD 199103
-
-#define _INTEGRAL_MAX_BITS.conflict 32
-
-#define _INTEGRAL_MAX_BITS 64
-
 
 
 pointer __dso_handle;
@@ -292,26 +280,40 @@ void __on_dlclose(void)
   __cxa_finalize(&__dso_handle);
   return;
 }
+
+
+
 void __emutls_unregister_key(void)
 
 {
   return;
 }
+
+
+
 void __on_dlclose_late(void)
 
 {
   __emutls_unregister_key();
   return;
 }
-void __atexit_handler_wrapper(undefined *UNRECOVERED_JUMPTABLE)
+
+
+
+void __atexit_handler_wrapper(code *UNRECOVERED_JUMPTABLE)
 
 {
-  if (UNRECOVERED_JUMPTABLE != (undefined *)0x0) {
-    (*(code *)UNRECOVERED_JUMPTABLE)();
+  if (UNRECOVERED_JUMPTABLE != (code *)0x0) {
+                    // WARNING: Could not recover jumptable at 0x001051e4. Too many branches
+                    // WARNING: Treating indirect jump as call
+    (*UNRECOVERED_JUMPTABLE)();
     return;
   }
   return;
 }
+
+
+
 int atexit(__func *__func)
 
 {
@@ -320,6 +322,9 @@ int atexit(__func *__func)
   iVar1 = __cxa_atexit(__atexit_handler_wrapper,__func,&__dso_handle);
   return iVar1;
 }
+
+
+
 int pthread_atfork(__prepare *__prepare,__parent *__parent,__child *__child)
 
 {
@@ -328,11 +333,17 @@ int pthread_atfork(__prepare *__prepare,__parent *__parent,__child *__child)
   iVar1 = __register_atfork((int)__prepare,__parent,__child,&__dso_handle);
   return iVar1;
 }
+
+
+
 undefined8 Java_com_raspsu_app_core_CoreNative_nativeAbi(void)
 
 {
   return 0x10000;
 }
+
+
+
 void Java_com_raspsu_app_core_CoreNative_nativeInit(void)
 
 {
@@ -364,6 +375,7 @@ LAB_001052c8:
   if (*(long *)(lVar1 + 0x28) == local_38) {
     return;
   }
+                    // WARNING: Subroutine does not return
   __stack_chk_fail(uVar5);
 }
 
@@ -378,6 +390,8 @@ void Java_com_raspsu_app_core_CoreNative_nativeStatus(long *param_1)
   if (g_ready == '\0') {
     pcVar1 = "UNINITIALIZED";
   }
+                    // WARNING: Could not recover jumptable at 0x00105318. Too many branches
+                    // WARNING: Treating indirect jump as call
   (**(code **)(*param_1 + 0x538))(param_1,pcVar1);
   return;
 }
@@ -427,39 +441,40 @@ LAB_00105410:
     lVar5 = *param_1;
   }
   if (*(long *)(lVar1 + 0x28) == local_48) {
+                    // WARNING: Could not recover jumptable at 0x001053f4. Too many branches
+                    // WARNING: Treating indirect jump as call
     (**(code **)(lVar5 + 0x538))(param_1,&DAT_00100c71);
     return;
   }
 LAB_00105450:
+                    // WARNING: Subroutine does not return
   __stack_chk_fail();
 }
 
 
 
-long Java_com_raspsu_app_core_CoreNative_nativeProbe
-               (long *param_1,undefined8 param_2,undefined8 param_3,undefined8 param_4,char *param_5
-               ,undefined8 param_6,undefined8 param_7,undefined8 param_8)
+long Java_com_raspsu_app_core_CoreNative_nativeProbe(long *param_1)
 
 {
   undefined *puVar1;
   long lVar2;
   int iVar3;
-  __uid_t _Var4;
-  long lVar5;
+  undefined4 uVar4;
+  __uid_t _Var5;
   long lVar6;
-  ulong uVar7;
-  undefined8 uVar8;
-  int *piVar9;
-  ssize_t sVar10;
-  size_t __maxlen;
-  char *__format;
+  long lVar7;
+  int *piVar8;
+  ssize_t sVar9;
+  ulong extraout_x1;
+  char *pcVar10;
   ulonglong uVar11;
   ulonglong uVar12;
-  undefined1 *puVar13;
+  ulong uVar13;
+  undefined1 *puVar14;
   undefined8 local_a358;
   char local_a350 [160];
   char local_a2b0 [4096];
-  char acStack_92b0 [4096];
+  undefined1 auStack_92b0 [4096];
   char local_82b0 [8];
   undefined8 uStack_82a8;
   undefined8 uStack_82a0;
@@ -492,44 +507,34 @@ long Java_com_raspsu_app_core_CoreNative_nativeProbe
   local_68 = *(long *)(lVar2 + 0x28);
   local_6c = 0;
   iVar3 = uname(&uStack_81f2);
-  lVar5 = sysconf(0x27);
-  lVar6 = sysconf(0x61);
-  rp_add((ulong)auStack_806c,"module=libraspsu_core",param_3,param_4,param_5,param_6,param_7,param_8
-        );
-  rp_add((ulong)auStack_806c,"abi=arm64-v8a",param_3,param_4,param_5,param_6,param_7,param_8);
-  rp_add((ulong)auStack_806c,"pointer_bits=%u",0x40,param_4,param_5,param_6,param_7,param_8);
-  rp_add((ulong)auStack_806c,"native_version=%s","1.0.0",param_4,param_5,param_6,param_7,param_8);
-  rp_add((ulong)auStack_806c,"native_abi=0x%08x",0x10000,param_4,param_5,param_6,param_7,param_8);
-  if (lVar5 < 1) {
-    lVar5 = -1;
-  }
-  rp_add((ulong)auStack_806c,"page_size=%ld",lVar5,param_4,param_5,param_6,param_7,param_8);
+  lVar6 = sysconf(0x27);
+  lVar7 = sysconf(0x61);
+  rp_add(auStack_806c,"module=libraspsu_core");
+  rp_add(auStack_806c,"abi=arm64-v8a");
+  rp_add(auStack_806c,"pointer_bits=%u",0x40);
+  rp_add(auStack_806c,"native_version=%s","1.0.0");
+  rp_add(auStack_806c,"native_abi=0x%08x",0x10000);
   if (lVar6 < 1) {
     lVar6 = -1;
   }
-  rp_add((ulong)auStack_806c,"cpu_count=%ld",lVar6,param_4,param_5,param_6,param_7,param_8);
-  uVar7 = android_get_device_api_level();
-  uVar7 = uVar7 & 0xffffffff;
-  rp_add((ulong)auStack_806c,"api_level=%d",uVar7,param_4,param_5,param_6,param_7,param_8);
+  rp_add(auStack_806c,"page_size=%ld",lVar6);
+  if (lVar7 < 1) {
+    lVar7 = -1;
+  }
+  rp_add(auStack_806c,"cpu_count=%ld",lVar7);
+  uVar4 = android_get_device_api_level();
+  rp_add(auStack_806c,"api_level=%d",uVar4);
   if (iVar3 == 0) {
-    rp_add((ulong)auStack_806c,"uname_sysname=%s",&uStack_81f2,param_4,param_5,param_6,param_7,
-           param_8);
-    rp_add((ulong)auStack_806c,"uname_release=%s",uStack_81f2.release,param_4,param_5,param_6,
-           param_7,param_8);
-    rp_add((ulong)auStack_806c,"uname_version=%s",uStack_81f2.version,param_4,param_5,param_6,
-           param_7,param_8);
-    rp_add((ulong)auStack_806c,"uname_machine=%s",uStack_81f2.machine,param_4,param_5,param_6,
-           param_7,param_8);
+    rp_add(auStack_806c,"uname_sysname=%s",&uStack_81f2);
+    rp_add(auStack_806c,"uname_release=%s",uStack_81f2.release);
+    rp_add(auStack_806c,"uname_version=%s",uStack_81f2.version);
+    rp_add(auStack_806c,"uname_machine=%s",uStack_81f2.machine);
   }
   else {
-    rp_add((ulong)auStack_806c,"uname_sysname=unavailable",uVar7,param_4,param_5,param_6,param_7,
-           param_8);
-    rp_add((ulong)auStack_806c,"uname_release=unavailable",uVar7,param_4,param_5,param_6,param_7,
-           param_8);
-    rp_add((ulong)auStack_806c,"uname_version=unavailable",uVar7,param_4,param_5,param_6,param_7,
-           param_8);
-    rp_add((ulong)auStack_806c,"uname_machine=unavailable",uVar7,param_4,param_5,param_6,param_7,
-           param_8);
+    rp_add(auStack_806c,"uname_sysname=unavailable");
+    rp_add(auStack_806c,"uname_release=unavailable");
+    rp_add(auStack_806c,"uname_version=unavailable");
+    rp_add(auStack_806c,"uname_machine=unavailable");
   }
   local_8200 = 0;
   uStack_8228 = 0;
@@ -556,36 +561,33 @@ long Java_com_raspsu_app_core_CoreNative_nativeProbe
   uStack_8280 = 0;
   iVar3 = __open_2("/proc/cpuinfo",0x80000);
   if (-1 < iVar3) {
-    lVar5 = 0;
+    lVar6 = 0;
     do {
-      param_4 = 0xffffffffffffffff;
-      lVar6 = __read_chk(iVar3,acStack_92b0 + lVar5,0xfff - lVar5);
-      if (lVar6 < 0) {
-        piVar9 = (int *)__errno();
-        if (*piVar9 != 4) {
+      lVar7 = __read_chk(iVar3,auStack_92b0 + lVar6,0xfff - lVar6,0xffffffffffffffff);
+      if (lVar7 < 0) {
+        piVar8 = (int *)__errno();
+        if (*piVar8 != 4) {
           close(iVar3);
           goto LAB_00105758;
         }
       }
       else {
-        lVar5 = lVar6 + lVar5;
-        if (lVar6 == 0) break;
+        lVar6 = lVar7 + lVar6;
+        if (lVar7 == 0) break;
       }
-    } while (lVar5 + 1U < 0x1000);
+    } while (lVar6 + 1U < 0x1000);
     close(iVar3);
-    acStack_92b0[lVar5] = '\0';
-    if (0 < (int)lVar5) {
-      __format = local_a2b0;
-      param_4 = 0xb8;
-      uVar8 = rp_proc_value(acStack_92b0,"Features",__format,0xb8);
-      if (((int)uVar8 == 0) && (local_a2b0[0] != '\0')) {
-        param_5 = local_a2b0;
-        snprintf(local_82b0,__maxlen,__format);
+    auStack_92b0[lVar6] = 0;
+    if (0 < (int)lVar6) {
+      pcVar10 = local_a2b0;
+      iVar3 = rp_proc_value(auStack_92b0,"Features",pcVar10,0xb8);
+      if ((iVar3 == 0) && (local_a2b0[0] != '\0')) {
+        snprintf(local_82b0,extraout_x1,pcVar10);
       }
     }
   }
 LAB_00105758:
-  rp_add((ulong)auStack_806c,"cpu_features=%s",local_82b0,param_4,param_5,param_6,param_7,param_8);
+  rp_add(auStack_806c,"cpu_features=%s",local_82b0);
   iVar3 = __open_2("/proc/meminfo",0x80000);
   if (iVar3 < 0) {
 LAB_001058c0:
@@ -593,148 +595,145 @@ LAB_001058c0:
     uVar12 = 0xffffffffffffffff;
   }
   else {
-    lVar5 = 0;
+    lVar6 = 0;
     do {
-      param_4 = 0xffffffffffffffff;
-      lVar6 = __read_chk(iVar3,local_a2b0 + lVar5,0xfff - lVar5);
-      if (lVar6 < 0) {
-        piVar9 = (int *)__errno();
-        if (*piVar9 != 4) {
+      lVar7 = __read_chk(iVar3,local_a2b0 + lVar6,0xfff - lVar6,0xffffffffffffffff);
+      if (lVar7 < 0) {
+        piVar8 = (int *)__errno();
+        if (*piVar8 != 4) {
           close(iVar3);
           goto LAB_001058c0;
         }
       }
       else {
-        lVar5 = lVar6 + lVar5;
-        if (lVar6 == 0) break;
+        lVar6 = lVar7 + lVar6;
+        if (lVar7 == 0) break;
       }
-    } while (lVar5 + 1U < 0x1000);
+    } while (lVar6 + 1U < 0x1000);
     close(iVar3);
-    local_a2b0[lVar5] = '\0';
-    if ((int)lVar5 < 1) goto LAB_001058c0;
-    uVar8 = rp_proc_value(local_a2b0,"MemTotal",local_a350,0x30);
+    local_a2b0[lVar6] = '\0';
+    if ((int)lVar6 < 1) goto LAB_001058c0;
+    iVar3 = rp_proc_value(local_a2b0,"MemTotal",local_a350,0x30);
     uVar12 = 0xffffffffffffffff;
-    if (((int)uVar8 == 0) && (local_a350[0] != '\0')) {
+    if ((iVar3 == 0) && (local_a350[0] != '\0')) {
       local_a358 = (char *)0x0;
-      piVar9 = (int *)__errno();
-      *piVar9 = 0;
+      piVar8 = (int *)__errno();
+      *piVar8 = 0;
       uVar12 = strtoull(local_a350,(char **)&local_a358,10);
-      if (local_a358 == local_a350 || *piVar9 != 0) {
+      if (local_a358 == local_a350 || *piVar8 != 0) {
         uVar12 = 0xffffffffffffffff;
       }
     }
-    param_4 = 0x30;
-    uVar8 = rp_proc_value(local_a2b0,"MemAvailable",local_a350,0x30);
+    iVar3 = rp_proc_value(local_a2b0,"MemAvailable",local_a350,0x30);
     uVar11 = 0xffffffffffffffff;
-    if (((int)uVar8 == 0) && (local_a350[0] != '\0')) {
+    if ((iVar3 == 0) && (local_a350[0] != '\0')) {
       local_a358 = (char *)0x0;
-      piVar9 = (int *)__errno();
-      *piVar9 = 0;
+      piVar8 = (int *)__errno();
+      *piVar8 = 0;
       uVar11 = strtoull(local_a350,(char **)&local_a358,10);
-      if (local_a358 == local_a350 || *piVar9 != 0) {
+      if (local_a358 == local_a350 || *piVar8 != 0) {
         uVar11 = 0xffffffffffffffff;
       }
     }
   }
-  rp_add((ulong)auStack_806c,"mem_total_kb=%lld",uVar12,param_4,param_5,param_6,param_7,param_8);
-  rp_add((ulong)auStack_806c,"mem_available_kb=%lld",uVar11,param_4,param_5,param_6,param_7,param_8)
-  ;
+  rp_add(auStack_806c,"mem_total_kb=%lld",uVar12);
+  rp_add(auStack_806c,"mem_available_kb=%lld",uVar11);
   iVar3 = __open_2("/sys/fs/selinux/enforce",0x80000);
   if (-1 < iVar3) {
-    lVar5 = 0;
+    lVar6 = 0;
     do {
-      param_4 = 0xffffffffffffffff;
-      lVar6 = __read_chk(iVar3,local_a350 + lVar5,0x2f - lVar5);
-      if (lVar6 < 0) {
-        piVar9 = (int *)__errno();
-        if (*piVar9 != 4) {
+      lVar7 = __read_chk(iVar3,local_a350 + lVar6,0x2f - lVar6,0xffffffffffffffff);
+      if (lVar7 < 0) {
+        piVar8 = (int *)__errno();
+        if (*piVar8 != 4) {
           close(iVar3);
           goto LAB_00105a00;
         }
       }
       else {
-        lVar5 = lVar6 + lVar5;
-        if (lVar6 == 0) break;
+        lVar6 = lVar7 + lVar6;
+        if (lVar7 == 0) break;
       }
-    } while (lVar5 + 1U < 0x30);
+    } while (lVar6 + 1U < 0x30);
     close(iVar3);
-    local_a350[lVar5] = '\0';
-    if (-1 < (int)lVar5) {
-      lVar5 = __strlen_chk(local_a350,0x30);
-      while ((lVar5 != 0 &&
-             ((byte)local_a350[lVar5 + -1] < 0x21 &&
-              (1L << ((ulong)(byte)local_a350[lVar5 + -1] & 0x3f) & 0x100002600U) != 0))) {
-        local_a350[lVar5 + -1] = '\0';
-        lVar5 = lVar5 + -1;
+    local_a350[lVar6] = '\0';
+    if (-1 < (int)lVar6) {
+      lVar6 = __strlen_chk(local_a350,0x30);
+      while ((lVar6 != 0 &&
+             ((byte)local_a350[lVar6 + -1] < 0x21 &&
+              (1L << ((ulong)(byte)local_a350[lVar6 + -1] & 0x3f) & 0x100002600U) != 0))) {
+        local_a350[lVar6 + -1] = '\0';
+        lVar6 = lVar6 + -1;
       }
       if (local_a350[0] != '\0') {
         local_a358 = (char *)0x0;
-        piVar9 = (int *)__errno();
-        *piVar9 = 0;
-        lVar5 = strtol(local_a350,(char **)&local_a358,10);
-        if (local_a358 == local_a350 || *piVar9 != 0) {
-          lVar5 = -1;
+        piVar8 = (int *)__errno();
+        *piVar8 = 0;
+        lVar6 = strtol(local_a350,(char **)&local_a358,10);
+        if (local_a358 == local_a350 || *piVar8 != 0) {
+          lVar6 = -1;
         }
         goto LAB_00105a04;
       }
     }
   }
 LAB_00105a00:
-  lVar5 = -1;
+  lVar6 = -1;
 LAB_00105a04:
-  rp_add((ulong)auStack_806c,"selinux_enforce=%ld",lVar5,param_4,param_5,param_6,param_7,param_8);
-  _Var4 = getuid();
-  rp_add((ulong)auStack_806c,"uid=%ld",(ulong)_Var4,param_4,param_5,param_6,param_7,param_8);
-  _Var4 = geteuid();
-  rp_add((ulong)auStack_806c,"euid=%ld",(ulong)_Var4,param_4,param_5,param_6,param_7,param_8);
+  rp_add(auStack_806c,"selinux_enforce=%ld",lVar6);
+  _Var5 = getuid();
+  rp_add(auStack_806c,"uid=%ld",_Var5);
+  _Var5 = geteuid();
+  rp_add(auStack_806c,"euid=%ld",_Var5);
   iVar3 = access("/data/local/tmp",2);
   puVar1 = &DAT_00100cc7;
   if (iVar3 != 0) {
     puVar1 = &DAT_00100de6;
   }
-  rp_add((ulong)auStack_806c,"data_local_tmp_writable=%s",puVar1,param_4,param_5,param_6,param_7,
-         param_8);
+  rp_add(auStack_806c,"data_local_tmp_writable=%s",puVar1);
   iVar3 = access("/data/local/tmp/.raspsu",0);
   puVar1 = &DAT_00100cc7;
   if (iVar3 != 0) {
     puVar1 = &DAT_00100de6;
   }
-  rp_add((ulong)auStack_806c,"staging_dir_present=%s",puVar1,param_4,param_5,param_6,param_7,param_8
-        );
-  uVar8 = 0x9f;
-  sVar10 = readlink("/proc/self/exe",local_a350,0x9f);
-  if (sVar10 < 1) {
-    rp_add((ulong)auStack_806c,"self_exe=unknown",uVar8,param_4,param_5,param_6,param_7,param_8);
+  rp_add(auStack_806c,"staging_dir_present=%s",puVar1);
+  sVar9 = readlink("/proc/self/exe",local_a350,0x9f);
+  if (sVar9 < 1) {
+    rp_add(auStack_806c,"self_exe=unknown");
   }
   else {
-    local_a350[sVar10] = '\0';
-    rp_add((ulong)auStack_806c,"self_exe=%s",local_a350,param_4,param_5,param_6,param_7,param_8);
+    local_a350[sVar9] = '\0';
+    rp_add(auStack_806c,"self_exe=%s",local_a350);
   }
-  lVar5 = (**(code **)(*param_1 + 0x30))(param_1,"java/lang/String");
-  if (lVar5 == 0) {
+  lVar6 = (**(code **)(*param_1 + 0x30))(param_1,"java/lang/String");
+  if (lVar6 == 0) {
 LAB_00105bc8:
-    lVar5 = 0;
+    lVar6 = 0;
   }
   else {
-    lVar5 = (**(code **)(*param_1 + 0x560))(param_1,local_6c,lVar5,0);
-    if ((lVar5 != 0) && (0 < local_6c)) {
-      uVar7 = 0;
-      puVar13 = auStack_806c;
+    lVar6 = (**(code **)(*param_1 + 0x560))(param_1,local_6c,lVar6,0);
+    if ((lVar6 != 0) && (0 < local_6c)) {
+      uVar13 = 0;
+      puVar14 = auStack_806c;
       do {
-        lVar6 = (**(code **)(*param_1 + 0x538))(param_1,puVar13);
-        if (lVar6 == 0) goto LAB_00105bc8;
-        (**(code **)(*param_1 + 0x570))(param_1,lVar5,uVar7 & 0xffffffff,lVar6);
-        (**(code **)(*param_1 + 0xb8))(param_1,lVar6);
-        uVar7 = uVar7 + 1;
-        puVar13 = puVar13 + 0x100;
-      } while ((long)uVar7 < (long)local_6c);
+        lVar7 = (**(code **)(*param_1 + 0x538))(param_1,puVar14);
+        if (lVar7 == 0) goto LAB_00105bc8;
+        (**(code **)(*param_1 + 0x570))(param_1,lVar6,uVar13 & 0xffffffff,lVar7);
+        (**(code **)(*param_1 + 0xb8))(param_1,lVar7);
+        uVar13 = uVar13 + 1;
+        puVar14 = puVar14 + 0x100;
+      } while ((long)uVar13 < (long)local_6c);
     }
   }
   if (*(long *)(lVar2 + 0x28) == local_68) {
-    return lVar5;
+    return lVar6;
   }
+                    // WARNING: Subroutine does not return
   __stack_chk_fail();
 }
+
+
+
 void rp_add(ulong param_1,char *param_2,undefined8 param_3,undefined8 param_4,undefined8 param_5,
            undefined8 param_6,undefined8 param_7,undefined8 param_8)
 
@@ -775,8 +774,12 @@ void rp_add(ulong param_1,char *param_2,undefined8 param_3,undefined8 param_4,un
   if (*(long *)(lVar2 + 0x28) == local_38) {
     return;
   }
+                    // WARNING: Subroutine does not return
   __stack_chk_fail(param_1);
 }
+
+
+
 undefined8 rp_proc_value(char *param_1,char *param_2,void *param_3,ulong param_4)
 
 {
@@ -862,7 +865,12 @@ LAB_00105e30:
   *(undefined1 *)((long)param_3 + sVar3) = 0;
   return 0;
 }
-int snprintf(char *__s,size_t __maxlen,char *__format,...)
+
+
+
+// snprintf(char*, unsigned long pass_object_size1, char const*, ...)
+
+void snprintf(char *param_1,ulong param_2,char *param_3,...)
 
 {
   long lVar1;
@@ -891,42 +899,63 @@ int snprintf(char *__s,size_t __maxlen,char *__format,...)
   local_80 = in_x6;
   uStack_78 = in_x7;
   local_70 = (undefined1 *)register0x00000008;
-  iVar2 = vsnprintf(__s,0xb8,"%s",&local_70);
+  iVar2 = vsnprintf(param_1,0xb8,"%s",&local_70);
   if (*(long *)(lVar1 + 0x28) == lVar3) {
-    return iVar2;
+    return;
   }
-  __stack_chk_fail();
+                    // WARNING: Subroutine does not return
+  __stack_chk_fail(iVar2);
 }
+
+
+
 void FUN_00105f20(void)
 
 {
   (*(code *)(undefined *)0x0)();
   return;
 }
+
+
+
 void __cxa_finalize(void)
 
 {
   __cxa_finalize();
   return;
 }
+
+
+
 void __cxa_atexit(void)
 
 {
   __cxa_atexit();
   return;
 }
+
+
+
 void __register_atfork(void)
 
 {
   __register_atfork();
   return;
 }
+
+
+
 void __android_log_print(void)
 
 {
   __android_log_print();
   return;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 long sysconf(int __name)
 
 {
@@ -935,6 +964,11 @@ long sysconf(int __name)
   lVar1 = sysconf(__name);
   return lVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 int uname(utsname *__name)
 
 {
@@ -943,17 +977,29 @@ int uname(utsname *__name)
   iVar1 = uname(__name);
   return iVar1;
 }
+
+
+
 void __errno(void)
 
 {
   __errno();
   return;
 }
+
+
+
 void __stack_chk_fail(void)
 
 {
+                    // WARNING: Subroutine does not return
   __stack_chk_fail();
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 size_t strlen(char *__s)
 
 {
@@ -962,30 +1008,47 @@ size_t strlen(char *__s)
   sVar1 = strlen(__s);
   return sVar1;
 }
+
+
+
 void __system_property_get(void)
 
 {
   __system_property_get();
   return;
 }
+
+
+
 void android_get_device_api_level(void)
 
 {
   android_get_device_api_level();
   return;
 }
+
+
+
 void __open_2(void)
 
 {
   __open_2();
   return;
 }
+
+
+
 void __read_chk(void)
 
 {
   __read_chk();
   return;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 int close(int __fd)
 
 {
@@ -994,6 +1057,11 @@ int close(int __fd)
   iVar1 = close(__fd);
   return iVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 ulonglong strtoull(char *__nptr,char **__endptr,int __base)
 
 {
@@ -1002,12 +1070,20 @@ ulonglong strtoull(char *__nptr,char **__endptr,int __base)
   uVar1 = strtoull(__nptr,__endptr,__base);
   return uVar1;
 }
+
+
+
 void __strlen_chk(void)
 
 {
   __strlen_chk();
   return;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 long strtol(char *__nptr,char **__endptr,int __base)
 
 {
@@ -1016,6 +1092,11 @@ long strtol(char *__nptr,char **__endptr,int __base)
   lVar1 = strtol(__nptr,__endptr,__base);
   return lVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 __uid_t getuid(void)
 
 {
@@ -1024,6 +1105,11 @@ __uid_t getuid(void)
   _Var1 = getuid();
   return _Var1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 __uid_t geteuid(void)
 
 {
@@ -1032,6 +1118,11 @@ __uid_t geteuid(void)
   _Var1 = geteuid();
   return _Var1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 int access(char *__name,int __type)
 
 {
@@ -1040,6 +1131,11 @@ int access(char *__name,int __type)
   iVar1 = access(__name,__type);
   return iVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 ssize_t readlink(char *__path,char *__buf,size_t __len)
 
 {
@@ -1048,6 +1144,11 @@ ssize_t readlink(char *__path,char *__buf,size_t __len)
   sVar1 = readlink(__path,__buf,__len);
   return sVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 int vsnprintf(char *__s,size_t __maxlen,char *__format,__gnuc_va_list __arg)
 
 {
@@ -1056,6 +1157,11 @@ int vsnprintf(char *__s,size_t __maxlen,char *__format,__gnuc_va_list __arg)
   iVar1 = vsnprintf(__s,__maxlen,__format,__arg);
   return iVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 char * strchr(char *__s,int __c)
 
 {
@@ -1064,6 +1170,11 @@ char * strchr(char *__s,int __c)
   pcVar1 = strchr(__s,__c);
   return pcVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 int strncmp(char *__s1,char *__s2,size_t __n)
 
 {
@@ -1072,6 +1183,11 @@ int strncmp(char *__s1,char *__s2,size_t __n)
   iVar1 = strncmp(__s1,__s2,__n);
   return iVar1;
 }
+
+
+
+// WARNING: Unknown calling convention -- yet parameter storage is locked
+
 void * memcpy(void *__dest,void *__src,size_t __n)
 
 {

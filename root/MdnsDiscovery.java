@@ -19,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Enumeration;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -41,7 +43,7 @@ final class MdnsDiscovery {
     private MdnsDiscovery() {
     }
 
-    static String discover(final Context context, final String str, long j) throws Throwable {
+    static String discover(final Context context, final String str, long j) {
         String strQueryOnce;
         long jCurrentTimeMillis = System.currentTimeMillis() + Math.max(1000L, j);
         String strStripTrailingDot = stripTrailingDot(str);
@@ -104,28 +106,34 @@ final class MdnsDiscovery {
         return str2;
     }
 
-    static String connectEndpointFromProperty() {
+    static List<String> connectEndpointsFromProperty() {
+        ArrayList arrayList = new ArrayList();
         String property = readProperty("service.adb.tls.port");
         if (property == null) {
-            return "";
+            return arrayList;
         }
         String strTrim = property.trim();
         if (!strTrim.matches("\\d{1,5}")) {
-            return "";
+            return arrayList;
         }
         try {
             int i = Integer.parseInt(strTrim);
             if (i < 1 || i > 65535) {
-                return "";
+                return arrayList;
             }
-            String strLocalIpv4 = localIpv4();
-            if (strLocalIpv4.isEmpty()) {
-                return "";
+            Iterator<String> it = localIpv4s().iterator();
+            while (it.hasNext()) {
+                arrayList.add(it.next() + ":" + i);
             }
-            return strLocalIpv4 + ":" + i;
+            return arrayList;
         } catch (NumberFormatException e) {
-            return "";
+            return arrayList;
         }
+    }
+
+    static String connectEndpointFromProperty() {
+        List<String> listConnectEndpointsFromProperty = connectEndpointsFromProperty();
+        return listConnectEndpointsFromProperty.isEmpty() ? "" : listConnectEndpointsFromProperty.get(0);
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -362,38 +370,43 @@ final class MdnsDiscovery {
     }
 
     static String localIpv4() {
+        List<String> listLocalIpv4s = localIpv4s();
+        return listLocalIpv4s.isEmpty() ? "" : listLocalIpv4s.get(0);
+    }
+
+    static List<String> localIpv4s() {
         String hostAddress;
+        ArrayList arrayList = new ArrayList();
         try {
             Enumeration<NetworkInterface> networkInterfaces = NetworkInterface.getNetworkInterfaces();
             if (networkInterfaces == null) {
-                return "";
+                return arrayList;
             }
             ArrayList<NetworkInterface> list = Collections.list(networkInterfaces);
-            ArrayList<NetworkInterface> arrayList = new ArrayList();
+            ArrayList<NetworkInterface> arrayList2 = new ArrayList();
             for (NetworkInterface networkInterface : list) {
                 String lowerCase = networkInterface.getName() == null ? "" : networkInterface.getName().toLowerCase(Locale.US);
                 if (lowerCase.startsWith("wlan") || lowerCase.startsWith("swlan") || lowerCase.contains("wifi")) {
-                    arrayList.add(networkInterface);
+                    arrayList2.add(networkInterface);
                 }
             }
             for (NetworkInterface networkInterface2 : list) {
-                if (!arrayList.contains(networkInterface2)) {
-                    arrayList.add(networkInterface2);
+                if (!arrayList2.contains(networkInterface2)) {
+                    arrayList2.add(networkInterface2);
                 }
             }
-            String str = "";
-            for (NetworkInterface networkInterface3 : arrayList) {
+            ArrayList arrayList3 = new ArrayList();
+            for (NetworkInterface networkInterface3 : arrayList2) {
                 try {
                     if (networkInterface3.isUp() && !networkInterface3.isLoopback()) {
                         Enumeration<InetAddress> inetAddresses = networkInterface3.getInetAddresses();
                         while (inetAddresses != null && inetAddresses.hasMoreElements()) {
                             InetAddress inetAddressNextElement = inetAddresses.nextElement();
-                            if ((inetAddressNextElement instanceof Inet4Address) && !inetAddressNextElement.isLoopbackAddress() && !inetAddressNextElement.isAnyLocalAddress() && !inetAddressNextElement.isLinkLocalAddress() && (hostAddress = inetAddressNextElement.getHostAddress()) != null && !hostAddress.isEmpty()) {
+                            if ((inetAddressNextElement instanceof Inet4Address) && !inetAddressNextElement.isLoopbackAddress() && !inetAddressNextElement.isAnyLocalAddress() && !inetAddressNextElement.isLinkLocalAddress() && (hostAddress = inetAddressNextElement.getHostAddress()) != null && !hostAddress.isEmpty() && !arrayList.contains(hostAddress) && !arrayList3.contains(hostAddress)) {
                                 if (inetAddressNextElement.isSiteLocalAddress()) {
-                                    return hostAddress;
-                                }
-                                if (str.isEmpty()) {
-                                    str = hostAddress;
+                                    arrayList.add(hostAddress);
+                                } else {
+                                    arrayList3.add(hostAddress);
                                 }
                             }
                         }
@@ -401,10 +414,10 @@ final class MdnsDiscovery {
                 } catch (RuntimeException e) {
                 }
             }
-            return str;
+            arrayList.addAll(arrayList3);
         } catch (IOException | RuntimeException e2) {
-            return "";
         }
+        return arrayList;
     }
 
     /* JADX INFO: Access modifiers changed from: private */

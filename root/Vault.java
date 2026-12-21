@@ -195,7 +195,7 @@ final class Vault {
     private static final class ChunkStream extends InputStream {
 
         /* JADX INFO: renamed from: in */
-        private final InputStream f4in;
+        private final InputStream f5in;
         private int index;
         private final SecretKeySpec key;
         private final String name;
@@ -204,7 +204,7 @@ final class Vault {
         private byte[] chunk = new byte[0];
 
         ChunkStream(InputStream inputStream, byte[] bArr, String str) {
-            this.f4in = inputStream;
+            this.f5in = inputStream;
             this.key = new SecretKeySpec(bArr, "AES");
             this.name = str;
         }
@@ -272,7 +272,7 @@ final class Vault {
         private int readFully(byte[] bArr, int i, int i2, boolean z) throws IOException {
             int i3 = 0;
             while (i3 < i2) {
-                int i4 = this.f4in.read(bArr, i + i3, i2 - i3);
+                int i4 = this.f5in.read(bArr, i + i3, i2 - i3);
                 if (i4 < 0) {
                     if (i3 == 0 && z) {
                         return -1;
@@ -286,7 +286,7 @@ final class Vault {
 
         @Override // java.io.InputStream, java.io.Closeable, java.lang.AutoCloseable
         public void close() throws IOException {
-            this.f4in.close();
+            this.f5in.close();
             super.close();
         }
     }

@@ -58,10 +58,10 @@ public final class BerryScene {
         int variant;
 
         /* JADX INFO: renamed from: x */
-        float f5x;
+        float f6x;
 
         /* JADX INFO: renamed from: y */
-        float f6y;
+        float f7y;
 
         private Berry() {
         }
@@ -150,15 +150,15 @@ public final class BerryScene {
             berry.speed = (this.rng.nextFloat() * 0.045f) + 0.04f;
             berry.alpha = (this.rng.nextFloat() * 0.065f) + 0.055f;
             berry.spin = (this.rng.nextFloat() - 0.5f) * 44.0f;
-            berry.f5x = (this.rng.nextFloat() * 1.04f) - 0.02f;
+            berry.f6x = (this.rng.nextFloat() * 1.04f) - 0.02f;
         } else {
             berry.sizeDp = (this.rng.nextFloat() * 44.0f) + 20.0f;
             berry.speed = (this.rng.nextFloat() * 0.042f) + 0.016f;
             berry.alpha = (this.rng.nextFloat() * 0.3f) + 0.2f;
             berry.spin = (this.rng.nextFloat() - 0.5f) * 56.0f;
-            berry.f5x = this.rng.nextFloat();
+            berry.f6x = this.rng.nextFloat();
         }
-        berry.f6y = (this.rng.nextFloat() * 1.2f) - 0.1f;
+        berry.f7y = (this.rng.nextFloat() * 1.2f) - 0.1f;
         berry.rot = this.rng.nextFloat() * 360.0f;
         return berry;
     }
@@ -171,16 +171,16 @@ public final class BerryScene {
         int size = list.size();
         for (int i = 0; i < size; i++) {
             Berry berry = list.get(i);
-            berry.f6y += berry.speed * f;
+            berry.f7y += berry.speed * f;
             berry.rot += berry.spin * f;
             if (berry.rot >= 360.0f) {
                 berry.rot -= 360.0f;
             } else if (berry.rot < 0.0f) {
                 berry.rot += 360.0f;
             }
-            if (berry.f6y > FALL_BOTTOM) {
-                berry.f6y = FALL_TOP - (this.rng.nextFloat() * 0.1f);
-                berry.f5x = (this.rng.nextFloat() * 1.06f) - 0.03f;
+            if (berry.f7y > FALL_BOTTOM) {
+                berry.f7y = FALL_TOP - (this.rng.nextFloat() * 0.1f);
+                berry.f6x = (this.rng.nextFloat() * 1.06f) - 0.03f;
                 berry.variant = this.rng.nextInt(3);
             }
         }
@@ -232,7 +232,7 @@ public final class BerryScene {
                 float width = (berry.sizeDp * this.density) / bitmap.getWidth();
                 this.bitmapPaint.setAlpha(Math.round(Math.max(0.0f, Math.min(1.0f, berry.alpha)) * 255.0f));
                 canvas.save();
-                canvas.translate(berry.f5x * f, berry.f6y * f2);
+                canvas.translate(berry.f6x * f, berry.f7y * f2);
                 canvas.rotate(berry.rot);
                 canvas.scale(width, width);
                 canvas.drawBitmap(bitmap, (-bitmap.getWidth()) * 0.5f, (-bitmap.getHeight()) * 0.5f, this.bitmapPaint);

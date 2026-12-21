@@ -26,7 +26,7 @@ public final class NavView extends View {
     private final Paint strokePaint;
     private final Paint textPaint;
     private boolean vertical;
-    public static final String[] LABELS = {"Dashboard", "Device", "Modules", "Settings", "About", "Root"};
+    public static final String[] LABELS = {"dashbord", Glyphs.DEVICE, Glyphs.MODULES, "setings", Glyphs.ABOUT, Glyphs.ROOT};
     private static final String[] ICONS = {Glyphs.DASHBOARD, Glyphs.DEVICE, Glyphs.MODULES, Glyphs.SETTINGS, Glyphs.ABOUT, Glyphs.ROOT};
 
     public interface Listener {
@@ -186,7 +186,7 @@ public final class NavView extends View {
         this.capsPaint.setTextSize(C0035Ui.m11sp(context, 10.0f));
         this.capsPaint.setLetterSpacing(0.02f);
         this.capsPaint.setColor(Palette.alpha(Palette.TEXT_FAINT, 0.85f));
-        canvas.drawText("v1.1.4  ·  diagnostics + root", f * 0.5f, f2 - C0035Ui.m6dp(context, 12.0f), this.capsPaint);
+        canvas.drawText("v1.7.1  ·  diagnostics + root", f * 0.5f, f2 - C0035Ui.m6dp(context, 12.0f), this.capsPaint);
     }
 
     private void drawHorizontal(Canvas canvas, float f, float f2) {

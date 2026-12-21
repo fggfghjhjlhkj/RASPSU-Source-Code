@@ -22,6 +22,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,10 +36,15 @@ import org.json.JSONObject;
 
 /* JADX INFO: loaded from: classes.dex */
 public final class RootEngine {
+    private static final long ADB_MDNS_QUICK_TIMEOUT_MS = 4000;
     private static final String AGENT_ASSET = "rasp.js";
     private static final int BYPASS_PORT_MAX = 59000;
     private static final int BYPASS_PORT_MIN = 41000;
     private static final long BYPASS_TIMEOUT_MS = 90000;
+    private static final long CONNECT_BUDGET_MS = 45000;
+    private static final long CONNECT_RETRY_SLEEP_MS = 700;
+    private static final int CONNECT_ROUNDS = 3;
+    private static final long DISCOVERY_QUERY_TIMEOUT_MS = 3500;
     private static final String ENGINE_LIB = "libraspsu_root_engine.so";
     private static final String FUGU_ASSET = "fugu-root.sh";
     private static final String FUGU_SCRIPT_MARKER = "RASPSU_FUGU_ALL_V2";
@@ -62,8 +68,7 @@ public final class RootEngine {
     private static final int MAX_LOGGED_LINES = 10;
     private static final int MAX_LOG_LINE_CHARS = 200;
     private static final int MAX_TARGET_FILES = 8;
-    private static final int MDNS_ATTEMPTS = 6;
-    private static final long MDNS_RETRY_SLEEP_MS = 800;
+    private static final long MDNS_POLL_SLEEP_MS = 1000;
     private static final int MOCHI_ATTEMPTS = 40000;
     private static final int MOCHI_FILTER = 1023;
     private static final int MOCHI_GROOM = 512;
@@ -84,7 +89,11 @@ public final class RootEngine {
     private static final String MOCHI_TUNING = "-a 40000 -n 512 -f 1023 -x 0 ";
     private static final long MOCHI_WINDOW_MS = 1500000;
     private static final String MOCHI_WORK = "/data/local/tmp/mochi";
+    private static final long POST_PAIR_WAIT_MS = 15000;
     private static final String PREFS = "raspsu_root";
+    private static final int PROBE_POLLS = 3;
+    private static final long PROBE_POLL_SLEEP_MS = 500;
+    private static final long PROBE_TIMEOUT_MS = 10000;
     private static final String REMOTE_AGENT = "/data/local/tmp/.raspsu/appsafety.js";
     private static final String REMOTE_BOOT_MARK = "/data/local/tmp/.raspsu/boot-mark";
     private static final String REMOTE_BOOT_PID = "/data/local/tmp/.raspsu/boot.pid";
@@ -301,13 +310,14 @@ public final class RootEngine {
                         if (!RootEngine.requireAdb(rootNative, "reconnect")) {
                             return;
                         }
-                        if (!RootEngine.doConnect(rootNative, context2, str)) {
-                            RootEngine.finish(RootState.Phase.FAILED, "reconnect", "Saved endpoint did not answer · open developer settings, check Wireless debugging, then Connect.");
+                        ConnectOutcome connectOutcomeDoConnect = RootEngine.doConnect(rootNative, context2, str);
+                        if (!connectOutcomeDoConnect.f3ok) {
+                            RootEngine.finish(RootState.Phase.FAILED, "reconnect", "Reconnect failed · " + connectOutcomeDoConnect.failure);
                             return;
                         }
                         boolean zDoSuProbe = RootEngine.doSuProbe(rootNative);
                         boolean zProbeStaged = RootEngine.probeStaged(rootNative);
-                        RootEngine.finish(zDoSuProbe ? RootState.Phase.SU_READY : RootState.Phase.READY, "reconnect", "Reconnected to " + RootEngine.connectedSerial() + (zDoSuProbe ? " · su verified." : " · tap Root to run every step.") + (zProbeStaged ? " · payloads staged." : " · payloads not staged."));
+                        RootEngine.finish(zDoSuProbe ? RootState.Phase.SU_READY : RootState.Phase.READY, "reconnect", "Reconnected to " + RootEngine.connectedSerial() + " · " + connectOutcomeDoConnect.hostPort + (zDoSuProbe ? " · su verified." : " · tap Root to run every step.") + (zProbeStaged ? " · payloads staged." : " · payloads not staged."));
                     }
                 });
             }
@@ -427,29 +437,28 @@ public final class RootEngine {
                 if (!RootEngine.requireAdb(rootNative, "root")) {
                     return;
                 }
-                if (RootEngine.connectedSerial() == null) {
-                    String strDiscoverEndpoint = RootNative.validHostPort(str) ? str : RootEngine.discoverEndpoint(rootNative);
-                    if (strDiscoverEndpoint.isEmpty()) {
-                        RootEngine.finish(RootState.Phase.FAILED, "root", "No adb endpoint found · pair with the 6-digit code or keep Wireless debugging on, then tap Root.");
-                        return;
-                    }
-                    RootEngine.progress("root", "Connecting to " + strDiscoverEndpoint + "…");
-                    if (!RootEngine.doConnect(rootNative, context2, strDiscoverEndpoint)) {
-                        RootEngine.finish(RootState.Phase.FAILED, "root", "Could not reconnect · keep Wireless debugging on and tap Find & connect.");
-                        return;
-                    }
-                } else {
+                String strConnectedSerial = RootEngine.connectedSerial();
+                String str2 = RootNative.validHostPort(str) ? str : "";
+                if (strConnectedSerial != null) {
                     RootEngine.progress("root", "Checking existing adb link…");
                     if (!RootEngine.doPing(rootNative)) {
                         synchronized (RootEngine.LOCK) {
                             RootEngine.sSerial = "";
                         }
                         RootEngine.progress("root", "Link stale · reconnecting…");
-                        String strDiscoverEndpoint2 = RootNative.validHostPort(str) ? str : RootEngine.discoverEndpoint(rootNative);
-                        if (strDiscoverEndpoint2.isEmpty() || !RootEngine.doConnect(rootNative, context2, strDiscoverEndpoint2)) {
-                            RootEngine.finish(RootState.Phase.FAILED, "root", "Saved adb link is stale · keep Wireless debugging on, tap Find & connect, then retry Root.");
-                            return;
-                        }
+                        strConnectedSerial = null;
+                    }
+                }
+                if (strConnectedSerial == null) {
+                    if (str2.isEmpty()) {
+                        RootEngine.progress("root", "Finding wireless debugging endpoint…");
+                    } else {
+                        RootEngine.progress("root", "Connecting to " + str2 + "…");
+                    }
+                    ConnectOutcome connectOutcomeDoConnect = RootEngine.doConnect(rootNative, context2, str2);
+                    if (!connectOutcomeDoConnect.f3ok) {
+                        RootEngine.finish(RootState.Phase.FAILED, "root", "Could not connect · " + connectOutcomeDoConnect.failure);
+                        return;
                     }
                 }
                 if (RootEngine.doSuProbe(rootNative)) {
@@ -534,7 +543,7 @@ public final class RootEngine {
                         RootEngine.logLoaderTail(rootNative, 8);
                         RootEngine.finish(RootState.Phase.FAILED, "verify-root", "su did not return uid=0 · tap Root to run every step.");
                     } else {
-                        RootEngine.logLoaderTail(rootNative, RootEngine.MDNS_ATTEMPTS);
+                        RootEngine.logLoaderTail(rootNative, 6);
                         RootEngine.finish(RootState.Phase.SU_READY, "verify-root", "su verified (uid=0) on " + RootEngine.connectedSerial() + ".");
                     }
                 }
@@ -552,46 +561,121 @@ public final class RootEngine {
         } else {
             LogStore.m2i("root", "[pair] discovering pairing endpoint over mDNS (code hidden)");
             submit(context, "pair", "Finding headset pairing endpoint…", new Task() { // from class: com.raspsu.app.root.RootEngine.4
+                /* JADX WARN: Code duplicated, block: B:34:0x00cf  */
+                /* JADX WARN: Code duplicated, block: B:38:0x00e0  */
+                /* JADX WARN: Code duplicated, block: B:40:0x00e4  */
+                /* JADX WARN: Code duplicated, block: B:41:0x00e7  */
+                /* JADX WARN: Code duplicated, block: B:45:0x00fb  */
+                /* JADX WARN: Code duplicated, block: B:48:0x010c  */
+                /* JADX WARN: Code duplicated, block: B:50:0x0115  */
+                /* JADX WARN: Code duplicated, block: B:85:0x00d5 A[SYNTHETIC] */
+                /* JADX WARN: Code duplicated, block: B:86:0x00f8 A[SYNTHETIC] */
+                /* JADX WARN: Code duplicated, block: B:87:0x0104 A[SYNTHETIC] */
+                /* JADX WARN: Code duplicated, block: B:88:0x013e A[EDGE_INSN: B:88:0x013e->B:55:0x013e BREAK  A[LOOP:0: B:10:0x002f->B:89:?], SYNTHETIC] */
+                /* JADX WARN: Code duplicated, block: B:89:? A[LOOP:0: B:10:0x002f->B:89:?, LOOP_END, SYNTHETIC] */
                 @Override // com.raspsu.app.root.RootEngine.Task
                 public void run(RootNative rootNative, Context context2) {
-                    String str2;
                     if (!RootEngine.requireAdb(rootNative, "pair")) {
                         return;
                     }
-                    String strDiscoverPairingEndpoint = RootEngine.discoverPairingEndpoint(rootNative);
-                    if (strDiscoverPairingEndpoint.isEmpty()) {
+                    List<String> listDiscoverPairingEndpoints = RootEngine.discoverPairingEndpoints(rootNative, context2);
+                    if (listDiscoverPairingEndpoints.isEmpty()) {
                         LogStore.m3w("root", "[pair] mDNS pairing service not found");
-                        RootEngine.finish(RootState.Phase.FAILED, "pair", "No pairing service found · keep the Wireless debugging pairing dialog open and tap Pair & connect again.");
+                        RootEngine.finish(RootState.Phase.FAILED, "pair", "No pairing service found · keep the Wireless debugging pairing dialog open and tap pair & conenct again.");
                         return;
                     }
-                    LogStore.m2i("root", "[pair] pairing with " + strDiscoverPairingEndpoint + " (code hidden)");
-                    RootEngine.progress("pair", "Pairing with " + strDiscoverPairingEndpoint + "…");
-                    RootNative.Result resultPair = rootNative.pair(strDiscoverPairingEndpoint, strTrim);
-                    boolean z = resultPair.m5ok() && resultPair.output.contains("Successfully paired");
-                    RootEngine.logOutput("pair", resultPair.output, z ? 2 : 3);
-                    if (!z) {
-                        if (RootNative.looksLikeSocketDenied(resultPair.output)) {
-                            LogStore.m3w("root", "[pair] adb server could not bind its local socket — check that INTERNET is granted to the app");
-                        }
-                        RootState.Phase phase = RootState.Phase.FAILED;
-                        if (resultPair.timedOut) {
-                            str2 = "Pairing timed out.";
+                    String strSubstring = "";
+                    String strFirstLine = "";
+                    for (String str2 : listDiscoverPairingEndpoints) {
+                        LogStore.m2i("root", "[pair] pairing with " + str2 + " (code hidden)");
+                        RootEngine.progress("pair", "Pairing with " + str2 + "…");
+                        RootNative.Result resultPair = rootNative.pair(str2, strTrim);
+                        boolean z = resultPair.m5ok() && resultPair.output.contains("Successfully paired");
+                        if (!z && RootNative.looksLikeDaemonBroken(resultPair.output)) {
+                            LogStore.m3w("root", "[pair] local adb server failed · restarting and retrying once");
+                            if (!RootEngine.resetServer(rootNative)) {
+                                RootEngine.logOutput("pair", resultPair.output, 3);
+                                strFirstLine = "local adb server did not restart · see console";
+                                break;
+                            }
+                            RootEngine.progress("pair", "adb server restarted · retrying pairing…");
+                            resultPair = rootNative.pair(str2, strTrim);
+                            z = resultPair.m5ok() && resultPair.output.contains("Successfully paired");
+                            RootEngine.logOutput("pair", resultPair.output, z ? 2 : 3);
+                            if (z) {
+                                strSubstring = str2.substring(0, str2.lastIndexOf(58));
+                                break;
+                            }
+                            if (resultPair.timedOut) {
+                                strFirstLine = "pairing timed out";
+                            } else {
+                                strFirstLine = RootEngine.firstLine(resultPair.output, "check the code and keep the pairing dialog open");
+                            }
+                            if (RootNative.looksLikeDaemonBroken(resultPair.output)) {
+                                strFirstLine = "local adb server did not start · see console";
+                                break;
+                            }
+                            if (RootNative.looksLikeSocketDenied(resultPair.output)) {
+                                LogStore.m3w("root", "[pair] adb server could not bind its local socket");
+                                strFirstLine = "adb server could not open its local socket · grant INTERNET to RASPSU";
+                                break;
+                            }
+                            if (RootNative.looksLikeRefused(resultPair.output)) {
+                                LogStore.m3w("root", "[pair] " + str2 + " refused · stale pairing port");
+                                strFirstLine = "connection refused · reopen the pairing dialog so the headset advertises a fresh port";
+                            }
+                            if (RootNative.looksLikeWrongPairingCode(resultPair.output)) {
+                                break;
+                                break;
+                            }
                         } else {
-                            str2 = "Pairing failed · " + RootEngine.firstLine(resultPair.output, "check the code and keep the pairing dialog open.");
+                            RootEngine.logOutput("pair", resultPair.output, z ? 2 : 3);
+                            if (z) {
+                                strSubstring = str2.substring(0, str2.lastIndexOf(58));
+                                break;
+                            }
+                            if (resultPair.timedOut) {
+                                strFirstLine = "pairing timed out";
+                            } else {
+                                strFirstLine = RootEngine.firstLine(resultPair.output, "check the code and keep the pairing dialog open");
+                            }
+                            if (RootNative.looksLikeDaemonBroken(resultPair.output)) {
+                                strFirstLine = "local adb server did not start · see console";
+                                break;
+                            }
+                            if (RootNative.looksLikeSocketDenied(resultPair.output)) {
+                                LogStore.m3w("root", "[pair] adb server could not bind its local socket");
+                                strFirstLine = "adb server could not open its local socket · grant INTERNET to RASPSU";
+                                break;
+                            } else {
+                                if (RootNative.looksLikeRefused(resultPair.output)) {
+                                    LogStore.m3w("root", "[pair] " + str2 + " refused · stale pairing port");
+                                    strFirstLine = "connection refused · reopen the pairing dialog so the headset advertises a fresh port";
+                                }
+                                if (RootNative.looksLikeWrongPairingCode(resultPair.output)) {
+                                    break;
+                                }
+                            }
                         }
-                        RootEngine.finish(phase, "pair", str2);
+                    }
+                    if (strSubstring.isEmpty()) {
+                        if (strFirstLine.isEmpty()) {
+                            strFirstLine = "no pairing endpoint answered";
+                        }
+                        RootEngine.finish(RootState.Phase.FAILED, "pair", "Pairing failed · " + strFirstLine);
                         return;
                     }
-                    String strSubstring = strDiscoverPairingEndpoint.substring(0, strDiscoverPairingEndpoint.lastIndexOf(58));
                     RootEngine.progress("pair", "Paired with " + strSubstring + " · finding connect endpoint…");
-                    String strDiscoverEndpoint = RootEngine.discoverEndpoint(rootNative);
-                    if (strDiscoverEndpoint.isEmpty()) {
-                        RootEngine.finish(RootState.Phase.READY, "pair", "Paired with " + strSubstring + " · connect service not advertised yet, tap Find & connect in a moment.");
-                        return;
+                    String strWaitForConnectEndpoint = RootEngine.waitForConnectEndpoint(rootNative, context2);
+                    if (strWaitForConnectEndpoint.isEmpty()) {
+                        LogStore.m2i("root", "[pair] connect service not advertised yet · probing known endpoints");
+                        RootEngine.progress("pair", "Paired with " + strSubstring + " · probing for the connect port…");
+                    } else {
+                        RootEngine.progress("pair", "Connecting to " + strWaitForConnectEndpoint + "…");
                     }
-                    RootEngine.progress("pair", "Connecting to " + strDiscoverEndpoint + "…");
-                    if (!RootEngine.doConnect(rootNative, context2, strDiscoverEndpoint)) {
-                        RootEngine.finish(RootState.Phase.READY, "pair", "Paired with " + strSubstring + " · connect failed, keep Wireless debugging open and tap Find & connect.");
+                    ConnectOutcome connectOutcomeDoConnect = RootEngine.doConnect(rootNative, context2, strWaitForConnectEndpoint);
+                    if (!connectOutcomeDoConnect.f3ok) {
+                        RootEngine.finish(RootState.Phase.READY, "pair", "Paired with " + strSubstring + " · " + connectOutcomeDoConnect.failure + " · tap find & conenct.");
                         return;
                     }
                     boolean zDoSuProbe = RootEngine.doSuProbe(rootNative);
@@ -617,24 +701,15 @@ public final class RootEngine {
                 if (!RootEngine.requireAdb(rootNative, "connect")) {
                     return;
                 }
-                String strDiscoverEndpoint = RootEngine.discoverEndpoint(rootNative);
-                if (strDiscoverEndpoint.isEmpty() && RootNative.validHostPort(str)) {
-                    LogStore.m2i("root", "[connect] no mDNS service · trying saved endpoint " + str);
-                    strDiscoverEndpoint = str;
-                }
-                if (!strDiscoverEndpoint.isEmpty()) {
-                    RootEngine.progress("connect", "Connecting to " + strDiscoverEndpoint + "…");
-                    if (!RootEngine.doConnect(rootNative, context2, strDiscoverEndpoint)) {
-                        RootEngine.finish(RootState.Phase.FAILED, "connect", "adb connect failed · keep Wireless debugging on and tap Find & connect again.");
-                        return;
-                    }
-                    boolean zDoSuProbe = RootEngine.doSuProbe(rootNative);
-                    boolean zProbeStaged = RootEngine.probeStaged(rootNative);
-                    RootEngine.finish(zDoSuProbe ? RootState.Phase.SU_READY : RootState.Phase.READY, "connect", "Connected to " + RootEngine.connectedSerial() + (zDoSuProbe ? " · su verified." : " · tap Root.") + (zProbeStaged ? " · payloads staged." : " · payloads not staged."));
+                ConnectOutcome connectOutcomeDoConnect = RootEngine.doConnect(rootNative, context2, RootNative.validHostPort(str) ? str : "");
+                if (!connectOutcomeDoConnect.f3ok) {
+                    LogStore.m3w("root", "[connect] connect failed · " + connectOutcomeDoConnect.failure);
+                    RootEngine.finish(RootState.Phase.FAILED, "connect", "Could not connect · " + connectOutcomeDoConnect.failure);
                     return;
                 }
-                LogStore.m3w("root", "[connect] mDNS connect service not found");
-                RootEngine.finish(RootState.Phase.FAILED, "connect", "No wireless-debugging service found · keep Wireless debugging on and tap Find & connect again.");
+                boolean zDoSuProbe = RootEngine.doSuProbe(rootNative);
+                boolean zProbeStaged = RootEngine.probeStaged(rootNative);
+                RootEngine.finish(zDoSuProbe ? RootState.Phase.SU_READY : RootState.Phase.READY, "connect", "Connected to " + RootEngine.connectedSerial() + " · " + connectOutcomeDoConnect.hostPort + (zDoSuProbe ? " · su verified." : " · tap Root.") + (zProbeStaged ? " · payloads staged." : " · payloads not staged."));
             }
         });
     }
@@ -841,7 +916,7 @@ public final class RootEngine {
         rootNative.shell(str, "su -c 'echo " + str4 + " > /data/local/tmp/.rh/.cur'", SHELL_TIMEOUT_MS);
         String str5 = String.format(Locale.US, "%04X", Integer.valueOf(iNextInt));
         boolean zContains = false;
-        for (int i = 0; i < LAUNCH_POLL_ATTEMPTS && !zContains && sleep(MDNS_RETRY_SLEEP_MS); i++) {
+        for (int i = 0; i < LAUNCH_POLL_ATTEMPTS && !zContains && sleep(800L); i++) {
             zContains = rootNative.shell(str, "su -c 'pidof " + str4 + " >/dev/null 2>&1 && grep -qi \":" + str5 + " \" /proc/net/tcp && echo UP || echo DOWN'", SHELL_TIMEOUT_MS).output.contains("UP");
         }
         if (!zContains) {
@@ -926,43 +1001,444 @@ public final class RootEngine {
         }
     }
 
+    private static final class ConnectOutcome {
+        final String failure;
+        final String hostPort;
+
+        /* JADX INFO: renamed from: ok */
+        final boolean f3ok;
+
+        ConnectOutcome(boolean z, String str, String str2) {
+            this.f3ok = z;
+            this.hostPort = str;
+            this.failure = str2;
+        }
+
+        static ConnectOutcome success(String str) {
+            return new ConnectOutcome(true, str, "");
+        }
+
+        static ConnectOutcome failure(String str) {
+            return new ConnectOutcome(false, "", str);
+        }
+    }
+
     /* JADX INFO: Access modifiers changed from: private */
-    public static boolean doConnect(RootNative rootNative, Context context, String str) {
-        RootNative.Result resultConnect = rootNative.connect(str);
-        String lowerCase = resultConnect.output.toLowerCase(Locale.US);
-        boolean z = lowerCase.contains("connected to") || lowerCase.contains("already connected");
-        logOutput("connect", resultConnect.output, (resultConnect.m5ok() && z) ? 2 : 3);
-        if (resultConnect.timedOut || !z) {
-            str = discoverEndpoint(rootNative);
-            if (str.isEmpty()) {
-                if (RootNative.looksLikeSocketDenied(resultConnect.output)) {
-                    LogStore.m3w("root", "[connect] adb server could not bind its local socket — check that INTERNET is granted to the app");
+    /* JADX WARN: Code duplicated, block: B:13:0x0057 A[LOOP:1: B:11:0x0051->B:13:0x0057, LOOP_END] */
+    /* JADX WARN: Code duplicated, block: B:21:0x007b  */
+    /* JADX WARN: Code duplicated, block: B:23:0x0083  */
+    /* JADX WARN: Code duplicated, block: B:28:0x0094  */
+    /* JADX WARN: Code duplicated, block: B:31:0x009e  */
+    /* JADX WARN: Code duplicated, block: B:35:0x00b0  */
+    /* JADX WARN: Code duplicated, block: B:38:0x00bb  */
+    /* JADX WARN: Code duplicated, block: B:41:0x00ca  */
+    /* JADX WARN: Code duplicated, block: B:43:0x00d2  */
+    /* JADX WARN: Code duplicated, block: B:48:0x00e1  */
+    /* JADX WARN: Code duplicated, block: B:51:0x00ea  */
+    /* JADX WARN: Code duplicated, block: B:55:0x00fc  */
+    /* JADX WARN: Code duplicated, block: B:57:0x0104  */
+    /* JADX WARN: Code duplicated, block: B:67:0x0067 A[EXC_TOP_SPLITTER, SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:71:0x007a A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:72:0x00a7 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:73:0x0090 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:74:0x009a A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:75:0x008e A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:76:0x0113 A[EDGE_INSN: B:76:0x0113->B:62:0x0113 BREAK  A[LOOP:0: B:3:0x0015->B:84:0x0015], SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:77:0x00b8 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:78:0x00c9 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:79:0x00f3 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:80:0x00de A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:81:0x00e7 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:82:0x00dc A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:83:0x0113 A[EDGE_INSN: B:83:0x0113->B:62:0x0113 BREAK  A[LOOP:0: B:3:0x0015->B:84:0x0015], SYNTHETIC] */
+    public static ConnectOutcome doConnect(RootNative rootNative, Context context, String str) {
+        LinkedHashSet linkedHashSet;
+        Iterator<String> it;
+        ConnectOutcome connectOutcomeTryCandidates;
+        ConnectOutcome connectOutcomeTryCandidates2;
+        long jCurrentTimeMillis = System.currentTimeMillis() + CONNECT_BUDGET_MS;
+        ArrayList arrayList = new ArrayList();
+        String str2 = "no wireless-debugging endpoint found";
+        int i = 0;
+        boolean z = false;
+        boolean z2 = false;
+        while (i < 3) {
+            if (i > 0) {
+                if (!sleep(CONNECT_RETRY_SLEEP_MS)) {
+                    break;
                 }
-                return false;
+                progress("connect", "Retrying wireless debugging · round " + (i + 1) + "…");
+                linkedHashSet = new LinkedHashSet();
+                it = MdnsDiscovery.connectEndpointsFromProperty().iterator();
+                while (it.hasNext()) {
+                    addEndpoint(linkedHashSet, it.next());
+                }
+                addEndpoint(linkedHashSet, str);
+                synchronized (LOCK) {
+                    addEndpoint(linkedHashSet, sHost);
+                    connectOutcomeTryCandidates = tryCandidates(rootNative, new ArrayList(linkedHashSet), arrayList, jCurrentTimeMillis);
+                    if (connectOutcomeTryCandidates.f3ok) {
+                        return connectOutcomeTryCandidates;
+                    }
+                    if (!connectOutcomeTryCandidates.failure.isEmpty()) {
+                        str2 = connectOutcomeTryCandidates.failure;
+                    }
+                    if (str2.contains("clean server")) {
+                        if (z) {
+                            str2 = "local adb server is still not responding after a restart · see console";
+                            break;
+                        }
+                        if (!resetServer(rootNative)) {
+                            str2 = "local adb server did not restart · see console";
+                            break;
+                        }
+                        arrayList.clear();
+                        z2 = false;
+                        z = true;
+                    } else {
+                        if (!str2.contains("could not open its local socket")) {
+                            break;
+                            break;
+                        }
+                        if (System.currentTimeMillis() >= jCurrentTimeMillis) {
+                            str2 = "connection attempts ran out of time";
+                            break;
+                        }
+                        connectOutcomeTryCandidates2 = tryCandidates(rootNative, collectMdnsEndpoints(rootNative, context, !z2), arrayList, jCurrentTimeMillis);
+                        if (connectOutcomeTryCandidates2.f3ok) {
+                            return connectOutcomeTryCandidates2;
+                        }
+                        if (!connectOutcomeTryCandidates2.failure.isEmpty()) {
+                            str2 = connectOutcomeTryCandidates2.failure;
+                        }
+                        if (str2.contains("clean server")) {
+                            if (z) {
+                                str2 = "local adb server is still not responding after a restart · see console";
+                                break;
+                            }
+                            if (!resetServer(rootNative)) {
+                                str2 = "local adb server did not restart · see console";
+                                break;
+                            }
+                            arrayList.clear();
+                            z2 = false;
+                            z = true;
+                        } else {
+                            if (str2.contains("could not open its local socket")) {
+                                break;
+                                break;
+                            }
+                            if (str2.contains("refused")) {
+                                LogStore.m2i("root", "[connect] endpoint list rebuilt after a refused port");
+                            }
+                            i++;
+                            z2 = true;
+                        }
+                    }
+                }
+            } else {
+                linkedHashSet = new LinkedHashSet();
+                it = MdnsDiscovery.connectEndpointsFromProperty().iterator();
+                while (it.hasNext()) {
+                    addEndpoint(linkedHashSet, it.next());
+                }
+                addEndpoint(linkedHashSet, str);
+                synchronized (LOCK) {
+                    addEndpoint(linkedHashSet, sHost);
+                }
+                connectOutcomeTryCandidates = tryCandidates(rootNative, new ArrayList(linkedHashSet), arrayList, jCurrentTimeMillis);
+                if (connectOutcomeTryCandidates.f3ok) {
+                    return connectOutcomeTryCandidates;
+                }
+                if (!connectOutcomeTryCandidates.failure.isEmpty()) {
+                    str2 = connectOutcomeTryCandidates.failure;
+                }
+                if (str2.contains("clean server")) {
+                    if (z) {
+                        str2 = "local adb server is still not responding after a restart · see console";
+                        break;
+                    }
+                    if (!resetServer(rootNative)) {
+                        str2 = "local adb server did not restart · see console";
+                        break;
+                    }
+                    arrayList.clear();
+                    z2 = false;
+                    z = true;
+                } else {
+                    if (!str2.contains("could not open its local socket")) {
+                        break;
+                    }
+                    if (System.currentTimeMillis() >= jCurrentTimeMillis) {
+                        str2 = "connection attempts ran out of time";
+                        break;
+                    }
+                    connectOutcomeTryCandidates2 = tryCandidates(rootNative, collectMdnsEndpoints(rootNative, context, !z2), arrayList, jCurrentTimeMillis);
+                    if (connectOutcomeTryCandidates2.f3ok) {
+                        return connectOutcomeTryCandidates2;
+                    }
+                    if (!connectOutcomeTryCandidates2.failure.isEmpty()) {
+                        str2 = connectOutcomeTryCandidates2.failure;
+                    }
+                    if (str2.contains("clean server")) {
+                        if (z) {
+                            str2 = "local adb server is still not responding after a restart · see console";
+                            break;
+                        }
+                        if (!resetServer(rootNative)) {
+                            str2 = "local adb server did not restart · see console";
+                            break;
+                        }
+                        arrayList.clear();
+                        z2 = false;
+                        z = true;
+                    } else {
+                        if (str2.contains("could not open its local socket")) {
+                            break;
+                        }
+                        if (str2.contains("refused")) {
+                            LogStore.m2i("root", "[connect] endpoint list rebuilt after a refused port");
+                        }
+                        i++;
+                        z2 = true;
+                    }
+                }
             }
-            LogStore.m2i("root", "[connect] saved endpoint stale · mDNS found " + str);
-            logOutput("connect", rootNative.connect(str).output, 2);
         }
-        RootNative.Result resultDevices = rootNative.devices();
-        logOutput("devices", resultDevices.output, 2);
-        String serial = RootNative.parseSerial(resultDevices.output);
-        if (serial.isEmpty()) {
+        if (str2.isEmpty()) {
+            str2 = "no wireless-debugging endpoint answered";
+        }
+        LogStore.m3w("root", "[connect] gave up · " + str2);
+        return ConnectOutcome.failure(str2);
+    }
+
+    private static ConnectOutcome tryCandidates(RootNative rootNative, List<String> list, List<String> list2, long j) {
+        ConnectOutcome connectOutcomeFailure = ConnectOutcome.failure("");
+        for (String str : list) {
+            if (str != null && !str.isEmpty() && !list2.contains(str)) {
+                if (System.currentTimeMillis() > j) {
+                    return ConnectOutcome.failure("connection attempts ran out of time");
+                }
+                list2.add(str);
+                progress("connect", "Connecting to " + str + "…");
+                RootNative.Result resultConnect = rootNative.connect(str);
+                String str2 = resultConnect.output == null ? "" : resultConnect.output;
+                String lowerCase = str2.toLowerCase(Locale.US);
+                boolean z = lowerCase.contains("connected to") || lowerCase.contains("already connected");
+                logOutput("connect", str2, z ? 2 : 3);
+                if (!z && RootNative.looksLikeDaemonBroken(str2)) {
+                    connectOutcomeFailure = ConnectOutcome.failure("local adb server did not start · restarting with a clean server");
+                } else if (RootNative.looksLikeSocketDenied(str2)) {
+                    connectOutcomeFailure = ConnectOutcome.failure("adb server could not open its local socket · grant INTERNET to RASPSU");
+                    LogStore.m3w("root", "[connect] adb server could not bind its local socket");
+                } else if (RootNative.looksLikeRefused(str2)) {
+                    LogStore.m3w("root", "[connect] " + str + " refused · stale wireless-debugging port");
+                    rootNative.disconnect(str);
+                    connectOutcomeFailure = ConnectOutcome.failure("connection refused · the headset rotated its wireless-debugging port");
+                } else if (RootNative.looksLikeAuthRejected(str2)) {
+                    connectOutcomeFailure = ConnectOutcome.failure("headset rejected the saved adb key · pair again with a fresh code");
+                } else if (RootNative.looksLikeUnreachable(str2)) {
+                    connectOutcomeFailure = ConnectOutcome.failure("headset unreachable · put the Quest and this device on the same Wi-Fi");
+                } else if (resultConnect.timedOut || RootNative.looksLikeTimeout(str2)) {
+                    connectOutcomeFailure = ConnectOutcome.failure("connect to " + str + " timed out · the headset is not answering");
+                } else if (!z) {
+                    String strFirstLine = firstLine(str2, "");
+                    connectOutcomeFailure = ConnectOutcome.failure("adb connect failed for " + str + (strFirstLine.isEmpty() ? "" : " · " + strFirstLine));
+                } else {
+                    String strProbeLink = probeLink(rootNative, str);
+                    if (strProbeLink == null) {
+                        if (RootNative.hasUnauthorized(rootNative.devices().output)) {
+                            connectOutcomeFailure = ConnectOutcome.failure("headset lists the adb key as unauthorized · toggle Wireless debugging or re-pair");
+                        } else {
+                            connectOutcomeFailure = ConnectOutcome.failure("link to " + str + " did not answer a shell probe");
+                            list2.remove(str);
+                        }
+                        rootNative.disconnect(str);
+                    } else {
+                        if (RootNative.validHostPort(strProbeLink)) {
+                            str = strProbeLink;
+                        }
+                        persistLink(str, strProbeLink);
+                        return ConnectOutcome.success(str);
+                    }
+                }
+            }
+        }
+        return connectOutcomeFailure;
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public static boolean resetServer(RootNative rootNative) {
+        rootNative.killServer();
+        RootNative.Result resultStartServer = rootNative.startServer();
+        logOutput("connect", resultStartServer.output, resultStartServer.m5ok() ? 2 : 3);
+        if (!((!resultStartServer.m5ok() || RootNative.looksLikeDaemonBroken(resultStartServer.output) || RootNative.looksLikeSocketDenied(resultStartServer.output)) ? false : true)) {
+            LogStore.m3w("root", "[connect] bundled adb server did not come up after a restart");
             return false;
         }
-        RootNative.Result resultShell = rootNative.shell(serial, "echo raspsu-ok", MOCHI_PREFLIGHT_TIMEOUT_MS);
-        if (!resultShell.m5ok() || !resultShell.output.contains("raspsu-ok")) {
+        LogStore.m3w("root", "[connect] bundled adb server restarted after a daemon failure");
+        return true;
+    }
+
+    private static List<String> collectMdnsEndpoints(RootNative rootNative, Context context, boolean z) {
+        LinkedHashSet linkedHashSet = new LinkedHashSet();
+        int i = z ? 1 : 3;
+        long j = z ? ADB_MDNS_QUICK_TIMEOUT_MS : 6000L;
+        String str = "";
+        for (int i2 = 0; i2 < i; i2++) {
+            RootNative.Result resultMdnsServices = rootNative.mdnsServices(j);
+            str = resultMdnsServices.output == null ? "" : resultMdnsServices.output;
+            Iterator<String> it = RootNative.parseMdnsServices(str).iterator();
+            while (it.hasNext()) {
+                addEndpoint(linkedHashSet, it.next());
+            }
+            if (!linkedHashSet.isEmpty() || i2 == i - 1 || !sleep(MDNS_POLL_SLEEP_MS)) {
+                break;
+            }
+        }
+        if (!str.trim().isEmpty()) {
+            logOutput("mdns", str, 2);
+        }
+        addEndpoint(linkedHashSet, MdnsDiscovery.discover(context, "_adb-tls-connect._tcp", DISCOVERY_QUERY_TIMEOUT_MS));
+        if (!linkedHashSet.isEmpty()) {
+            LogStore.m2i("root", "[connect] mDNS offered " + linkedHashSet.size() + " endpoint(s)");
+        }
+        return new ArrayList(linkedHashSet);
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public static String waitForConnectEndpoint(RootNative rootNative, Context context) {
+        long jCurrentTimeMillis = System.currentTimeMillis() + POST_PAIR_WAIT_MS;
+        boolean z = false;
+        while (System.currentTimeMillis() < jCurrentTimeMillis) {
+            RootNative.Result resultMdnsServices = rootNative.mdnsServices(ADB_MDNS_QUICK_TIMEOUT_MS);
+            String str = resultMdnsServices.output == null ? "" : resultMdnsServices.output;
+            List<String> mdnsServices = RootNative.parseMdnsServices(str);
+            if (!mdnsServices.isEmpty()) {
+                logOutput("mdns", str, 2);
+                return mdnsServices.get(0);
+            }
+            String strConnectEndpointFromProperty = MdnsDiscovery.connectEndpointFromProperty();
+            if (!strConnectEndpointFromProperty.isEmpty()) {
+                LogStore.m2i("root", "[pair] connect endpoint from service.adb.tls.port → " + strConnectEndpointFromProperty);
+                return strConnectEndpointFromProperty;
+            }
+            if (!z) {
+                String strDiscover = MdnsDiscovery.discover(context, "_adb-tls-connect._tcp", DISCOVERY_QUERY_TIMEOUT_MS);
+                if (strDiscover.isEmpty()) {
+                    z = true;
+                } else {
+                    return strDiscover;
+                }
+            }
+            if (!sleep(MDNS_POLL_SLEEP_MS)) {
+                break;
+            }
+        }
+        return "";
+    }
+
+    /* JADX INFO: Access modifiers changed from: private */
+    public static List<String> discoverPairingEndpoints(RootNative rootNative, Context context) {
+        LinkedHashSet linkedHashSet = new LinkedHashSet();
+        String str = "";
+        for (int i = 0; i < 3; i++) {
+            RootNative.Result resultMdnsServices = rootNative.mdnsServices(ADB_MDNS_QUICK_TIMEOUT_MS);
+            str = resultMdnsServices.output == null ? "" : resultMdnsServices.output;
+            Iterator<String> it = RootNative.parseMdnsPairingServices(str).iterator();
+            while (it.hasNext()) {
+                addEndpoint(linkedHashSet, it.next());
+            }
+            if (!linkedHashSet.isEmpty() || i == 2 || !sleep(MDNS_POLL_SLEEP_MS)) {
+                break;
+            }
+        }
+        if (!str.trim().isEmpty()) {
+            logOutput("mdns", str, 2);
+        }
+        if (linkedHashSet.isEmpty()) {
+            addEndpoint(linkedHashSet, MdnsDiscovery.discover(context, "_adb-tls-pairing._tcp", 6000L));
+        }
+        return new ArrayList(linkedHashSet);
+    }
+
+    private static void addEndpoint(LinkedHashSet<String> linkedHashSet, String str) {
+        if (str == null) {
+            return;
+        }
+        String strTrim = str.trim();
+        if (!strTrim.isEmpty() && RootNative.validHostPort(strTrim)) {
+            linkedHashSet.add(strTrim);
+        }
+    }
+
+    private static String probeLink(RootNative rootNative, String str) {
+        List<String> arrayList = new ArrayList<>();
+        RootNative.Result resultDevices = null;
+        String strOfflineSerial = "";
+        for (int i = 0; i < 3; i++) {
+            resultDevices = rootNative.devices();
+            arrayList = RootNative.parseSerials(resultDevices.output);
+            if (!arrayList.isEmpty()) {
+                break;
+            }
+            strOfflineSerial = RootNative.offlineSerial(resultDevices.output);
+            if (strOfflineSerial.isEmpty() || RootNative.hasUnauthorized(resultDevices.output) || i == 2 || !sleep(PROBE_POLL_SLEEP_MS)) {
+                break;
+            }
+        }
+        logOutput("devices", resultDevices != null ? resultDevices.output : "", 2);
+        if (arrayList.isEmpty()) {
+            if (resultDevices != null && RootNative.hasUnauthorized(resultDevices.output)) {
+                LogStore.m3w("root", "[connect] device listed unauthorized · revoke stale adb keys on the headset or re-pair");
+            }
+            if (!strOfflineSerial.isEmpty()) {
+                LogStore.m3w("root", "[connect] " + strOfflineSerial + " is listed offline · dropping the stale transport");
+                rootNative.disconnect(strOfflineSerial);
+            }
+            return null;
+        }
+        String strHostOf = hostOf(str);
+        ArrayList<String> arrayList2 = new ArrayList();
+        if (arrayList.contains(str)) {
+            arrayList2.add(str);
+        }
+        if (!strHostOf.isEmpty()) {
+            for (String str2 : arrayList) {
+                if (!arrayList2.contains(str2) && str2.startsWith(strHostOf + ":")) {
+                    arrayList2.add(str2);
+                }
+            }
+        }
+        if (arrayList2.isEmpty()) {
+            return null;
+        }
+        for (String str3 : arrayList2) {
+            RootNative.Result resultShell = rootNative.shell(str3, "echo raspsu-ok", 10000L);
+            if (resultShell.m5ok() && resultShell.output.contains("raspsu-ok")) {
+                return str3;
+            }
             logOutput("connect", resultShell.output, 3);
-            return false;
         }
+        return null;
+    }
+
+    private static String hostOf(String str) {
+        if (!RootNative.validHostPort(str)) {
+            return "";
+        }
+        return str.substring(0, str.lastIndexOf(58));
+    }
+
+    private static void persistLink(String str, String str2) {
         synchronized (LOCK) {
-            sSerial = serial;
+            sSerial = str2;
             sHost = str;
             if (sPrefs != null) {
-                sPrefs.edit().putString(KEY_HOST, str).putString(KEY_SERIAL, serial).apply();
+                sPrefs.edit().putString(KEY_HOST, str).putString(KEY_SERIAL, str2).apply();
             }
         }
-        LogStore.m2i("root", "[connect] adb shell ready on " + serial + " · endpoint saved");
-        return true;
+        LogStore.m2i("root", "[connect] adb shell ready on " + str2 + " · endpoint saved");
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -971,55 +1447,8 @@ public final class RootEngine {
         if (strConnectedSerial == null) {
             return false;
         }
-        RootNative.Result resultShell = rootNative.shell(strConnectedSerial, "echo raspsu-ok", MOCHI_PREFLIGHT_TIMEOUT_MS);
+        RootNative.Result resultShell = rootNative.shell(strConnectedSerial, "echo raspsu-ok", 10000L);
         return resultShell.m5ok() && resultShell.output.contains("raspsu-ok");
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
-    public static String discoverEndpoint(RootNative rootNative) {
-        return discoverMdns(rootNative, false);
-    }
-
-    /* JADX INFO: Access modifiers changed from: private */
-    public static String discoverPairingEndpoint(RootNative rootNative) {
-        return discoverMdns(rootNative, true);
-    }
-
-    private static String discoverMdns(RootNative rootNative, boolean z) throws Throwable {
-        String str = "";
-        int i = 0;
-        for (int i2 = 0; i2 < MDNS_ATTEMPTS; i2++) {
-            i++;
-            RootNative.Result resultMdnsServices = rootNative.mdnsServices();
-            str = resultMdnsServices.output == null ? "" : resultMdnsServices.output;
-            String mdnsPairingService = z ? RootNative.parseMdnsPairingService(str) : RootNative.parseMdnsService(str);
-            if (!mdnsPairingService.isEmpty()) {
-                logOutput("mdns", str, 2);
-                return mdnsPairingService;
-            }
-            if (i2 < LAUNCH_POLL_ATTEMPTS && !sleep(MDNS_RETRY_SLEEP_MS)) {
-                break;
-            }
-        }
-        LogStore.m3w("root", "[mdns] no " + (z ? "pairing" : "connect") + " service after " + i + " attempt(s)");
-        if (!str.trim().isEmpty()) {
-            logOutput("mdns", str, 3);
-        }
-        Context context = sAppContext;
-        String str2 = z ? "_adb-tls-pairing._tcp" : "_adb-tls-connect._tcp";
-        String strDiscover = MdnsDiscovery.discover(context, str2, z ? 6000L : 4000L);
-        if (!strDiscover.isEmpty()) {
-            LogStore.m2i("root", "[mdns] " + str2 + " found via system resolver → " + strDiscover);
-            return strDiscover;
-        }
-        if (!z) {
-            String strConnectEndpointFromProperty = MdnsDiscovery.connectEndpointFromProperty();
-            if (!strConnectEndpointFromProperty.isEmpty()) {
-                LogStore.m2i("root", "[mdns] connect endpoint from service.adb.tls.port → " + strConnectEndpointFromProperty);
-                return strConnectEndpointFromProperty;
-            }
-        }
-        return "";
     }
 
     /* JADX INFO: Access modifiers changed from: private */
@@ -1373,59 +1802,59 @@ public final class RootEngine {
         final String message;
 
         /* JADX INFO: renamed from: su */
-        final boolean f3su;
+        final boolean f4su;
 
         MochiResult(int i, boolean z, String str) {
             this.code = i;
-            this.f3su = z;
+            this.f4su = z;
             this.message = str;
         }
     }
 
     /* JADX INFO: Access modifiers changed from: private */
-    /* JADX WARN: Code duplicated, block: B:164:0x04c6  */
-    /* JADX WARN: Code duplicated, block: B:168:0x04da  */
-    /* JADX WARN: Code duplicated, block: B:171:0x04e9 A[DONT_INVERT] */
-    /* JADX WARN: Code duplicated, block: B:172:0x04eb  */
-    /* JADX WARN: Code duplicated, block: B:176:0x04f9  */
-    /* JADX WARN: Code duplicated, block: B:178:0x0511  */
-    /* JADX WARN: Code duplicated, block: B:179:0x0514  */
-    /* JADX WARN: Code duplicated, block: B:182:0x0522  */
-    /* JADX WARN: Code duplicated, block: B:183:0x0525  */
-    /* JADX WARN: Code duplicated, block: B:186:0x0560  */
-    /* JADX WARN: Code duplicated, block: B:187:0x0563  */
-    /* JADX WARN: Code duplicated, block: B:190:0x059f  */
-    /* JADX WARN: Code duplicated, block: B:193:0x05c4  */
-    /* JADX WARN: Code duplicated, block: B:196:0x05d5  */
-    /* JADX WARN: Code duplicated, block: B:198:0x05d8  */
-    /* JADX WARN: Code duplicated, block: B:202:0x05e3  */
-    /* JADX WARN: Code duplicated, block: B:204:0x05e6  */
-    /* JADX WARN: Code duplicated, block: B:211:0x05f6  */
-    /* JADX WARN: Code duplicated, block: B:213:0x060e  */
-    /* JADX WARN: Code duplicated, block: B:214:0x0611  */
-    /* JADX WARN: Code duplicated, block: B:217:0x061f  */
-    /* JADX WARN: Code duplicated, block: B:218:0x0622  */
-    /* JADX WARN: Code duplicated, block: B:222:0x0659  */
-    /* JADX WARN: Code duplicated, block: B:223:0x065c  */
-    /* JADX WARN: Code duplicated, block: B:279:0x04f1 A[EDGE_INSN: B:279:0x04f1->B:174:0x04f1 BREAK  A[LOOP:3: B:166:0x04d7->B:173:0x04ee], SYNTHETIC] */
-    /* JADX WARN: Code duplicated, block: B:281:0x04ee A[SYNTHETIC] */
-    /* JADX WARN: Code duplicated, block: B:282:0x05e0 A[SYNTHETIC] */
-    /* JADX WARN: Code duplicated, block: B:283:0x05d3 A[SYNTHETIC] */
-    /* JADX WARN: Code duplicated, block: B:285:0x05dd A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:163:0x04bf  */
+    /* JADX WARN: Code duplicated, block: B:167:0x04d3  */
+    /* JADX WARN: Code duplicated, block: B:170:0x04e2 A[DONT_INVERT] */
+    /* JADX WARN: Code duplicated, block: B:171:0x04e4  */
+    /* JADX WARN: Code duplicated, block: B:175:0x04f2  */
+    /* JADX WARN: Code duplicated, block: B:177:0x050a  */
+    /* JADX WARN: Code duplicated, block: B:178:0x050d  */
+    /* JADX WARN: Code duplicated, block: B:181:0x051b  */
+    /* JADX WARN: Code duplicated, block: B:182:0x051e  */
+    /* JADX WARN: Code duplicated, block: B:185:0x0559  */
+    /* JADX WARN: Code duplicated, block: B:186:0x055c  */
+    /* JADX WARN: Code duplicated, block: B:189:0x0598  */
+    /* JADX WARN: Code duplicated, block: B:192:0x05bd  */
+    /* JADX WARN: Code duplicated, block: B:195:0x05ce  */
+    /* JADX WARN: Code duplicated, block: B:197:0x05d1  */
+    /* JADX WARN: Code duplicated, block: B:201:0x05dc  */
+    /* JADX WARN: Code duplicated, block: B:203:0x05df  */
+    /* JADX WARN: Code duplicated, block: B:210:0x05ef  */
+    /* JADX WARN: Code duplicated, block: B:212:0x0607  */
+    /* JADX WARN: Code duplicated, block: B:213:0x060a  */
+    /* JADX WARN: Code duplicated, block: B:216:0x0618  */
+    /* JADX WARN: Code duplicated, block: B:217:0x061b  */
+    /* JADX WARN: Code duplicated, block: B:221:0x0652  */
+    /* JADX WARN: Code duplicated, block: B:222:0x0655  */
+    /* JADX WARN: Code duplicated, block: B:281:0x04ea A[EDGE_INSN: B:281:0x04ea->B:173:0x04ea BREAK  A[LOOP:3: B:165:0x04d0->B:172:0x04e7], SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:283:0x04e7 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:284:0x05cc A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:285:0x05d9 A[SYNTHETIC] */
+    /* JADX WARN: Code duplicated, block: B:287:0x05d6 A[SYNTHETIC] */
     /* JADX WARN: Multi-variable type inference failed */
-    /* JADX WARN: Type inference failed for: r0v104 */
-    /* JADX WARN: Type inference failed for: r0v106 */
-    /* JADX WARN: Type inference failed for: r0v136 */
-    /* JADX WARN: Type inference failed for: r0v89, types: [java.lang.String] */
-    /* JADX WARN: Type inference failed for: r7v14 */
-    /* JADX WARN: Type inference failed for: r7v15, types: [java.lang.Object] */
-    /* JADX WARN: Type inference failed for: r7v16 */
-    /* JADX WARN: Type inference failed for: r7v17 */
-    /* JADX WARN: Type inference failed for: r7v20 */
-    /* JADX WARN: Type inference failed for: r7v21 */
+    /* JADX WARN: Type inference failed for: r0v103 */
+    /* JADX WARN: Type inference failed for: r0v105 */
+    /* JADX WARN: Type inference failed for: r0v135 */
+    /* JADX WARN: Type inference failed for: r0v88, types: [java.lang.String] */
+    /* JADX WARN: Type inference failed for: r4v15 */
+    /* JADX WARN: Type inference failed for: r4v16, types: [java.lang.Object] */
+    /* JADX WARN: Type inference failed for: r4v43 */
+    /* JADX WARN: Type inference failed for: r4v50 */
+    /* JADX WARN: Type inference failed for: r4v64 */
+    /* JADX WARN: Type inference failed for: r4v65 */
     public static MochiResult doMochiQuest2(RootNative rootNative) {
         String str;
-        long j;
+        String str2;
         boolean z;
         String strLoopback;
         int i;
@@ -1434,22 +1863,23 @@ public final class RootEngine {
         boolean z2;
         String strLastLine;
         String strFirstLine;
-        String str2;
         String str3;
+        String str4;
         String strLastLine2;
         String strFirstLine2;
-        String str4;
         String str5;
+        String str6;
         int i3;
         ?? r0;
-        long j2;
-        long j3;
-        ?? r7;
+        long j;
+        ?? r4;
         String strConnectedSerial = connectedSerial();
+        int i4 = 0;
         if (strConnectedSerial == null) {
             return new MochiResult(1, false, "Not connected.");
         }
         LogStore.m2i("root", "[mochi] experimental Quest 2 root race starting (CVE-2026-98276)");
+        long j2 = SHELL_TIMEOUT_MS;
         String strFirstLine3 = firstLine(rootNative.shell(strConnectedSerial, "uname -r 2>/dev/null", SHELL_TIMEOUT_MS).output, "");
         String strFirstLine4 = firstLine(rootNative.shell(strConnectedSerial, "getprop ro.build.version.incremental 2>/dev/null", SHELL_TIMEOUT_MS).output, "");
         LogStore.m2i("root", "[mochi] kernel " + safe(strFirstLine3) + " · build " + safe(strFirstLine4));
@@ -1495,34 +1925,34 @@ public final class RootEngine {
                         }
                         filePayload.delete();
                         filePayload2.delete();
-                        String str6 = "-b " + strFirstLine4 + " ";
-                        LogStore.m2i("root", "[mochi] tuning: " + MOCHI_TUNING.trim() + " " + str6.trim());
+                        String str7 = "-b " + strFirstLine4 + " ";
+                        LogStore.m2i("root", "[mochi] tuning: " + MOCHI_TUNING.trim() + " " + str7.trim());
                         progress("mochi", "Running Mochi preflight…");
-                        RootNative.Result resultShell3 = rootNative.shell(strConnectedSerial, "cd /data/local/tmp/mochi && ./mochi " + str6 + "-a 40000 -n 512 -f 1023 -x 0 -p 2>&1; echo __MOCHI_PREFLIGHT_EXIT=$?", MOCHI_PREFLIGHT_TIMEOUT_MS);
-                        String str7 = resultShell3.output == null ? "" : resultShell3.output;
-                        boolean zContains2 = str7.contains("__MOCHI_PREFLIGHT_EXIT=0");
+                        RootNative.Result resultShell3 = rootNative.shell(strConnectedSerial, "cd /data/local/tmp/mochi && ./mochi " + str7 + "-a 40000 -n 512 -f 1023 -x 0 -p 2>&1; echo __MOCHI_PREFLIGHT_EXIT=$?", MOCHI_PREFLIGHT_TIMEOUT_MS);
+                        String str8 = resultShell3.output == null ? "" : resultShell3.output;
+                        boolean zContains2 = str8.contains("__MOCHI_PREFLIGHT_EXIT=0");
                         String strFirstLine6 = "";
-                        String str8 = "";
-                        for (String str9 : str7.split("\\r?\\n")) {
-                            String strTrim = str9.trim();
-                            if (strTrim.startsWith("[-]") && str8.isEmpty()) {
-                                str8 = strTrim;
+                        String str9 = "";
+                        for (String str10 : str8.split("\\r?\\n")) {
+                            String strTrim = str10.trim();
+                            if (strTrim.startsWith("[-]") && str9.isEmpty()) {
+                                str9 = strTrim;
                             }
                             if (strTrim.startsWith("[+] preflight ok")) {
                                 strFirstLine6 = strTrim;
                             }
                         }
                         if (resultShell3.timedOut || !resultShell3.m5ok() || !zContains2 || strFirstLine6.isEmpty()) {
-                            String strTrim2 = str7.replaceAll("__MOCHI_PREFLIGHT_EXIT=\\d+", "").trim();
+                            String strTrim2 = str8.replaceAll("__MOCHI_PREFLIGHT_EXIT=\\d+", "").trim();
                             if (strTrim2.length() > 240) {
                                 strTrim2 = strTrim2.substring(0, 240);
                             }
-                            if (!str8.isEmpty()) {
-                                strFirstLine6 = str8;
+                            if (!str9.isEmpty()) {
+                                strFirstLine6 = str9;
                             } else if (strFirstLine6.isEmpty()) {
                                 strFirstLine6 = firstLine(strTrim2, resultShell3.timedOut ? "timed out" : "no output");
                             }
-                            if (str7.contains("TLS segment is underaligned")) {
+                            if (str8.contains("TLS segment is underaligned")) {
                                 str = " The loader rejected the payload before it could start: this build carries a stale mochi binary.";
                             } else {
                                 str = "";
@@ -1532,77 +1962,73 @@ public final class RootEngine {
                         }
                         LogStore.m2i("root", "[mochi] " + strFirstLine6);
                         progress("mochi", "Starting Mochi race (experimental)…");
-                        RootNative.Result resultShell4 = rootNative.shell(strConnectedSerial, "rm -f /data/local/tmp/mochi.log /data/local/tmp/mochi_magisk.log; cd /data/local/tmp/mochi && setsid sh -c './mochi " + str6 + "-a 40000 -n 512 -f 1023 -x 0 -c \"/data/local/tmp/mochi/mochi_magisk --post-root >> /data/local/tmp/mochi_magisk.log 2>&1\"' > /data/local/tmp/mochi.log 2>&1 < /dev/null & sleep 2; echo started:$!", MOCHI_PREFLIGHT_TIMEOUT_MS);
-                        String str10 = resultShell4.output == null ? "" : resultShell4.output;
-                        if (!resultShell4.m5ok() || !str10.contains("started:")) {
-                            boolean z3 = false;
-                            logOutput("mochi", str10, 3);
-                            return new MochiResult(1, z3, "Mochi did not start · see console.");
+                        RootNative.Result resultShell4 = rootNative.shell(strConnectedSerial, "rm -f /data/local/tmp/mochi.log /data/local/tmp/mochi_magisk.log; cd /data/local/tmp/mochi && setsid sh -c './mochi " + str7 + "-a 40000 -n 512 -f 1023 -x 0 -c \"/data/local/tmp/mochi/mochi_magisk --post-root >> /data/local/tmp/mochi_magisk.log 2>&1\"' > /data/local/tmp/mochi.log 2>&1 < /dev/null & sleep 2; echo started:$!", 40000L);
+                        String str11 = resultShell4.output == null ? "" : resultShell4.output;
+                        if (!resultShell4.m5ok() || !str11.contains("started:")) {
+                            logOutput("mochi", str11, 3);
+                            if (resultShell4.timedOut) {
+                                str2 = "Mochi launch command timed out · the root shell is busy or the race stalled.";
+                            } else {
+                                str2 = "Mochi did not start · see console.";
+                            }
+                            return new MochiResult(1, false, str2);
                         }
                         LogStore.m2i("root", "[mochi] race launched; watching /data/local/tmp/mochi.log for up to 25 min");
                         progress("mochi", "Mochi race running · watching log (experimental)…");
                         long jCurrentTimeMillis = System.currentTimeMillis();
-                        long j4 = MOCHI_WINDOW_MS + jCurrentTimeMillis;
-                        ?? r8 = "";
-                        long j5 = jCurrentTimeMillis;
-                        boolean z4 = false;
-                        int i4 = 0;
+                        long j3 = MOCHI_WINDOW_MS + jCurrentTimeMillis;
+                        ?? r5 = "";
+                        boolean z3 = false;
+                        int i5 = 0;
+                        long j4 = jCurrentTimeMillis;
                         while (true) {
-                            if (System.currentTimeMillis() >= j4) {
-                                j = 2000;
-                            } else if (!sleep(2000L)) {
-                                j = 2000;
-                            } else {
+                            if (System.currentTimeMillis() < j3 && sleep(2000L)) {
                                 long jCurrentTimeMillis2 = System.currentTimeMillis();
-                                j = 2000;
-                                RootNative.Result resultShell5 = rootNative.shell(strConnectedSerial, "N=$(wc -l < /data/local/tmp/mochi.log 2>/dev/null || echo 0); tail -n 40 /data/local/tmp/mochi.log 2>/dev/null; echo __MOCHI_LINES=$N", SHELL_TIMEOUT_MS);
-                                String str11 = resultShell5.output == null ? "" : resultShell5.output;
-                                int iLastIndexOf = str11.lastIndexOf("__MOCHI_LINES=");
+                                RootNative.Result resultShell5 = rootNative.shell(strConnectedSerial, "N=$(wc -l < /data/local/tmp/mochi.log 2>/dev/null || echo 0); tail -n 40 /data/local/tmp/mochi.log 2>/dev/null; echo __MOCHI_LINES=$N", j2);
+                                String str12 = resultShell5.output == null ? "" : resultShell5.output;
+                                int iLastIndexOf = str12.lastIndexOf("__MOCHI_LINES=");
                                 if (iLastIndexOf < 0) {
                                     i3 = -1;
-                                    r0 = str11;
+                                    r0 = str12;
                                 } else {
-                                    String strSubstring = str11.substring(0, iLastIndexOf);
+                                    String strSubstring = str12.substring(i4, iLastIndexOf);
                                     try {
-                                        i3 = Integer.parseInt(firstLine(str11.substring(iLastIndexOf + "__MOCHI_LINES=".length()), "").trim());
+                                        i3 = Integer.parseInt(firstLine(str12.substring(iLastIndexOf + "__MOCHI_LINES=".length()), "").trim());
                                         r0 = strSubstring;
                                     } catch (NumberFormatException e) {
-                                        r0 = strSubstring;
                                         i3 = -1;
+                                        r0 = strSubstring;
                                     }
                                 }
                                 if (r0.trim().isEmpty()) {
-                                    j2 = jCurrentTimeMillis;
-                                    j3 = j4;
-                                    r7 = r8;
+                                    j = j2;
+                                    r4 = r5;
                                 } else {
-                                    if (i3 > i4) {
+                                    if (i3 > i5) {
                                         String[] strArrSplit = r0.split("\\r?\\n");
-                                        int iMax = Math.max(0, strArrSplit.length - (i3 - i4));
-                                        int i5 = 0;
+                                        int iMax = Math.max(i4, strArrSplit.length - (i3 - i5));
+                                        int i6 = i4;
                                         while (iMax < strArrSplit.length) {
                                             String strTrim3 = strArrSplit[iMax].trim();
-                                            if (!strTrim3.isEmpty() && i5 < 8) {
+                                            if (!strTrim3.isEmpty() && i6 < 8) {
                                                 LogStore.add(strTrim3.startsWith("[-]") ? 3 : 2, "root", "[mochi] " + strTrim3);
-                                                i5++;
+                                                i6++;
                                             }
                                             iMax++;
-                                            jCurrentTimeMillis = jCurrentTimeMillis;
-                                            j4 = j4;
+                                            j2 = j2;
+                                            strArrSplit = strArrSplit;
                                         }
-                                        j2 = jCurrentTimeMillis;
-                                        j3 = j4;
-                                        i4 = i3;
-                                        j5 = jCurrentTimeMillis2;
+                                        j = j2;
+                                        i5 = i3;
+                                        j4 = jCurrentTimeMillis2;
                                     } else {
-                                        j2 = jCurrentTimeMillis;
-                                        j3 = j4;
-                                        if (!r0.equals(r8)) {
-                                            j5 = jCurrentTimeMillis2;
+                                        j = j2;
+                                        if (!r0.equals(r5)) {
+                                            j4 = jCurrentTimeMillis2;
                                         }
                                     }
                                     if (r0.contains("Q2ROOT WIN") || r0.contains("uid=0")) {
-                                        z4 = true;
+                                        z3 = true;
                                     }
                                     if (r0.contains("root shell on 127.0.0.1:4444") || r0.contains("uid=0(root)")) {
                                         z = true;
@@ -1617,7 +2043,7 @@ public final class RootEngine {
                                                 break;
                                             }
                                             if (i < 3) {
-                                                sleep(j);
+                                                sleep(2000L);
                                             }
                                         }
                                         if (!strLoopback.contains("uid=0")) {
@@ -1628,17 +2054,17 @@ public final class RootEngine {
                                                 strFirstLine2 = firstLine(strLoopback, "no answer");
                                             }
                                             if (strLastLine2.isEmpty()) {
-                                                str4 = "";
-                                            } else {
-                                                str4 = " · last log line: " + strLastLine2;
-                                            }
-                                            LogStore.m3w("root", "[mochi] root shell did not answer uid=0 (got: " + strFirstLine2 + ")" + str4);
-                                            if (strLastLine2.isEmpty()) {
                                                 str5 = "";
                                             } else {
                                                 str5 = " · last log line: " + strLastLine2;
                                             }
-                                            return new MochiResult(1, false, "Mochi did not yield uid=0 (got: " + strFirstLine2 + ")" + str5 + ". The exploit parent may be parked on purpose; reboot the headset before retrying.");
+                                            LogStore.m3w("root", "[mochi] root shell did not answer uid=0 (got: " + strFirstLine2 + ")" + str5);
+                                            if (strLastLine2.isEmpty()) {
+                                                str6 = "";
+                                            } else {
+                                                str6 = " · last log line: " + strLastLine2;
+                                            }
+                                            return new MochiResult(1, false, "Mochi did not yield uid=0 (got: " + strFirstLine2 + ")" + str6 + ". The exploit parent may be parked on purpose; reboot the headset before retrying.");
                                         }
                                         LogStore.m2i("root", "[mochi] root active (CVE-2026-98276 UDP race) · " + firstLine(strLoopback, "uid=0"));
                                         strLoopback2 = "";
@@ -1671,34 +2097,34 @@ public final class RootEngine {
                                                 strFirstLine = firstLine(strLoopback2, "no answer");
                                             }
                                             if (strLastLine.isEmpty()) {
-                                                str2 = "";
+                                                str3 = "";
                                             } else {
-                                                str2 = " · layer tail: " + strLastLine;
+                                                str3 = " · layer tail: " + strLastLine;
                                             }
-                                            LogStore.m3w("root", "[mochi] root is up but su did not answer (" + strFirstLine + ")" + str2);
+                                            LogStore.m3w("root", "[mochi] root is up but su did not answer (" + strFirstLine + ")" + str3);
                                         }
                                         if (z2) {
-                                            str3 = " · su active";
+                                            str4 = " · su active";
                                         } else {
-                                            str3 = " · su did not answer yet";
+                                            str4 = " · su did not answer yet";
                                         }
-                                        return new MochiResult(0, z2, "Experimental Mochi root active · uid 0 · root shell 127.0.0.1:4444" + str3 + " · no reboot performed.");
+                                        return new MochiResult(0, z2, "Experimental Mochi root active · uid 0 · root shell 127.0.0.1:4444" + str4 + " · no reboot performed.");
                                     }
-                                    r7 = r0;
+                                    r4 = r0;
                                 }
-                                if (jCurrentTimeMillis2 - j5 > MOCHI_IDLE_MS && jCurrentTimeMillis2 - j2 > SHELL_TIMEOUT_MS) {
+                                if (jCurrentTimeMillis2 - j4 > MOCHI_IDLE_MS && jCurrentTimeMillis2 - jCurrentTimeMillis > j) {
                                     LogStore.m3w("root", "[mochi] no log progress for 120 s · stopping the watch");
-                                    if (!z4) {
-                                        String strFirstLine7 = firstLine(rootNative.shell(strConnectedSerial, "pidof mochi 2>/dev/null", SHELL_TIMEOUT_MS).output, "");
+                                    if (!z3) {
+                                        String strFirstLine7 = firstLine(rootNative.shell(strConnectedSerial, "pidof mochi 2>/dev/null", j).output, "");
                                         if (!strFirstLine7.isEmpty()) {
-                                            rootNative.shell(strConnectedSerial, "kill -9 " + strFirstLine7 + " 2>/dev/null", MOCHI_KILL_TIMEOUT_MS);
+                                            rootNative.shell(strConnectedSerial, "kill -9 " + strFirstLine7 + " 2>/dev/null", 10000L);
                                             LogStore.m3w("root", "[mochi] stalled race killed (pid " + strFirstLine7 + ")");
                                         }
                                     }
                                 } else {
-                                    jCurrentTimeMillis = j2;
-                                    j4 = j3;
-                                    r8 = r7;
+                                    i4 = 0;
+                                    j2 = SHELL_TIMEOUT_MS;
+                                    r5 = r4;
                                 }
                             }
                             z = false;
@@ -1714,7 +2140,7 @@ public final class RootEngine {
                                     break;
                                 }
                                 if (i < 3) {
-                                    sleep(j);
+                                    sleep(2000L);
                                 }
                             }
                             if (!strLoopback.contains("uid=0")) {
@@ -1725,17 +2151,17 @@ public final class RootEngine {
                                     strFirstLine2 = firstLine(strLoopback, "no answer");
                                 }
                                 if (strLastLine2.isEmpty()) {
-                                    str4 = "";
-                                } else {
-                                    str4 = " · last log line: " + strLastLine2;
-                                }
-                                LogStore.m3w("root", "[mochi] root shell did not answer uid=0 (got: " + strFirstLine2 + ")" + str4);
-                                if (strLastLine2.isEmpty()) {
                                     str5 = "";
                                 } else {
                                     str5 = " · last log line: " + strLastLine2;
                                 }
-                                return new MochiResult(1, false, "Mochi did not yield uid=0 (got: " + strFirstLine2 + ")" + str5 + ". The exploit parent may be parked on purpose; reboot the headset before retrying.");
+                                LogStore.m3w("root", "[mochi] root shell did not answer uid=0 (got: " + strFirstLine2 + ")" + str5);
+                                if (strLastLine2.isEmpty()) {
+                                    str6 = "";
+                                } else {
+                                    str6 = " · last log line: " + strLastLine2;
+                                }
+                                return new MochiResult(1, false, "Mochi did not yield uid=0 (got: " + strFirstLine2 + ")" + str6 + ". The exploit parent may be parked on purpose; reboot the headset before retrying.");
                             }
                             LogStore.m2i("root", "[mochi] root active (CVE-2026-98276 UDP race) · " + firstLine(strLoopback, "uid=0"));
                             strLoopback2 = "";
@@ -1768,18 +2194,18 @@ public final class RootEngine {
                                     strFirstLine = firstLine(strLoopback2, "no answer");
                                 }
                                 if (strLastLine.isEmpty()) {
-                                    str2 = "";
+                                    str3 = "";
                                 } else {
-                                    str2 = " · layer tail: " + strLastLine;
+                                    str3 = " · layer tail: " + strLastLine;
                                 }
-                                LogStore.m3w("root", "[mochi] root is up but su did not answer (" + strFirstLine + ")" + str2);
+                                LogStore.m3w("root", "[mochi] root is up but su did not answer (" + strFirstLine + ")" + str3);
                             }
                             if (z2) {
-                                str3 = " · su active";
+                                str4 = " · su active";
                             } else {
-                                str3 = " · su did not answer yet";
+                                str4 = " · su did not answer yet";
                             }
-                            return new MochiResult(0, z2, "Experimental Mochi root active · uid 0 · root shell 127.0.0.1:4444" + str3 + " · no reboot performed.");
+                            return new MochiResult(0, z2, "Experimental Mochi root active · uid 0 · root shell 127.0.0.1:4444" + str4 + " · no reboot performed.");
                         }
                     }
                     logOutput("mochi", resultPush2.output, 3);
@@ -2064,7 +2490,25 @@ public final class RootEngine {
             finish(RootState.Phase.FAILED, str, "Bundled adb client missing or not executable.");
             return false;
         }
+        RootNative.Result resultStartServer = rootNative.startServer();
+        boolean z = RootNative.looksLikeDaemonBroken(resultStartServer.output) || RootNative.looksLikeSocketDenied(resultStartServer.output);
+        if (!resultStartServer.m5ok() || z) {
+            LogStore.m3w("root", "[" + str + "] local adb server not answering · restarting it");
+            if (!resetServer(rootNative) || !startServerOk(rootNative)) {
+                finish(RootState.Phase.FAILED, str, "Local adb server did not start · see the console log for adb output.");
+                return false;
+            }
+        }
         return true;
+    }
+
+    private static boolean startServerOk(RootNative rootNative) {
+        RootNative.Result resultStartServer = rootNative.startServer();
+        boolean z = (!resultStartServer.m5ok() || RootNative.looksLikeDaemonBroken(resultStartServer.output) || RootNative.looksLikeSocketDenied(resultStartServer.output)) ? false : true;
+        if (!z) {
+            logOutput("connect", resultStartServer.output, 3);
+        }
+        return z;
     }
 
     private static String localBootId() {

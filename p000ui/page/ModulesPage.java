@@ -79,7 +79,7 @@ public final class ModulesPage extends BasePage {
             linearLayoutRow.addView(linearLayoutColumn);
             StatusPill statusPill = new StatusPill(this.context);
             if (moduleInfo.state == ModuleInfo.State.READY) {
-                statusPill.set("READY", Palette.f7OK);
+                statusPill.set("READY", Palette.f8OK);
             } else if (moduleInfo.state == ModuleInfo.State.FAILED) {
                 statusPill.set("FAILED", Palette.DANGER);
             } else {
@@ -215,7 +215,7 @@ public final class ModulesPage extends BasePage {
             linearLayoutRow.addView(linearLayoutColumn);
             StatusPill statusPill = new StatusPill(this.context);
             if (zEqualsIgnoreCase) {
-                statusPill.set("THIS DEVICE", Palette.f7OK);
+                statusPill.set("THIS DEVICE", Palette.f8OK);
             } else if (profileInfo.verified) {
                 statusPill.set("VERIFIED", Palette.INFO);
             } else {
@@ -289,7 +289,7 @@ public final class ModulesPage extends BasePage {
         linearLayoutRow.addView(textViewText);
         StatusPill statusPill = new StatusPill(this.context);
         boolean zIsReady = DiagNative.isReady();
-        statusPill.set(zIsReady ? "NATIVE RING" : "RING OFF", zIsReady ? Palette.f7OK : Palette.WARN);
+        statusPill.set(zIsReady ? "NATIVE RING" : "RING OFF", zIsReady ? Palette.f8OK : Palette.WARN);
         linearLayoutRow.addView(statusPill);
         linearLayoutCard.addView(linearLayoutRow);
         this.consoleStatus = C0035Ui.text(this.context, "", 12.0f, Palette.TEXT_DIM, C0035Ui.regular(this.context));
@@ -335,7 +335,7 @@ public final class ModulesPage extends BasePage {
                     ModulesPage.this.setStatus("Self-test FAILED · see console · " + LogStore.size() + " entries", Palette.DANGER);
                     return;
                 }
-                ModulesPage.this.setStatus("Self-test passed · " + strArrSelfTest.length + " checks · " + LogStore.size() + " entries", Palette.f7OK);
+                ModulesPage.this.setStatus("Self-test passed · " + strArrSelfTest.length + " checks · " + LogStore.size() + " entries", Palette.f8OK);
             }
         });
         textViewWeightedButton2.setOnClickListener(new View.OnClickListener() { // from class: com.raspsu.app.ui.page.ModulesPage.4
@@ -355,7 +355,7 @@ public final class ModulesPage extends BasePage {
                 LogStore.IntegrityResult integrityResultVerifyNativeRing = LogStore.verifyNativeRing();
                 if (integrityResultVerifyNativeRing.f0ok) {
                     LogStore.m2i("diag", "ring verified · " + integrityResultVerifyNativeRing.entries + " entries · checksum " + Integrity.hex(integrityResultVerifyNativeRing.reported));
-                    ModulesPage.this.setStatus("Native ring verified · " + integrityResultVerifyNativeRing.entries + " entries · " + Integrity.hex(integrityResultVerifyNativeRing.reported) + " · " + LogStore.size() + " entries", Palette.f7OK);
+                    ModulesPage.this.setStatus("Native ring verified · " + integrityResultVerifyNativeRing.entries + " entries · " + Integrity.hex(integrityResultVerifyNativeRing.reported) + " · " + LogStore.size() + " entries", Palette.f8OK);
                     return;
                 }
                 LogStore.m3w("diag", "ring verification failed (" + integrityResultVerifyNativeRing.note + ") · reported " + (integrityResultVerifyNativeRing.reported < 0 ? "n/a" : Integrity.hex(integrityResultVerifyNativeRing.reported)) + " · recomputed " + (integrityResultVerifyNativeRing.recomputed >= 0 ? Integrity.hex(integrityResultVerifyNativeRing.recomputed) : "n/a"));

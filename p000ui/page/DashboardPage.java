@@ -159,7 +159,7 @@ public final class DashboardPage extends BasePage {
         linearLayoutRow.addView(textViewText);
         StatusPill statusPill = new StatusPill(this.context);
         boolean z = "panther".equalsIgnoreCase(deviceSnapshot.device) || "eureka".equalsIgnoreCase(deviceSnapshot.device);
-        statusPill.set(z ? "TARGET" : "UNKNOWN", z ? Palette.f7OK : Palette.NEUTRAL);
+        statusPill.set(z ? "TARGET" : "UNKNOWN", z ? Palette.f8OK : Palette.NEUTRAL);
         linearLayoutRow.addView(statusPill);
         linearLayoutCard.addView(linearLayoutRow);
         TextView textViewText2 = C0035Ui.text(this.context, "model " + safe(deviceSnapshot.model) + " · device " + safe(deviceSnapshot.device) + " · " + safe(deviceSnapshot.socManufacturer, "") + " " + safe(deviceSnapshot.socModel, ""), 12.0f, Palette.TEXT_DIM, C0035Ui.regular(this.context));
@@ -206,7 +206,7 @@ public final class DashboardPage extends BasePage {
         linearLayoutRow.addView(textViewCaps);
         StatusPill statusPill = new StatusPill(this.context);
         if (i3 == listModules.size()) {
-            i = Palette.f7OK;
+            i = Palette.f8OK;
         } else {
             i = i3 > 0 ? Palette.WARN : Palette.DANGER;
         }
@@ -227,7 +227,7 @@ public final class DashboardPage extends BasePage {
             linearLayoutColumn.addView(textViewText);
             linearLayoutRow2.addView(linearLayoutColumn);
             if (moduleInfo.state == ModuleInfo.State.READY) {
-                i2 = Palette.f7OK;
+                i2 = Palette.f8OK;
                 str = "READY";
             } else if (moduleInfo.state == ModuleInfo.State.FAILED) {
                 i2 = Palette.DANGER;
